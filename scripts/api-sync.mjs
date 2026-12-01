@@ -1,7 +1,7 @@
 // Copies the backend's OpenAPI contract into this repo and regenerates TypeScript types.
 // Usage: npm run api:sync [-- path/to/openapi.json]
-import { copyFile, mkdir, access } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { copyFile, mkdir, access, writeFile } from 'node:fs/promises';
+import openapiTS, { astToString } from 'openapi-typescript';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,5 +23,6 @@ try {
 
 await mkdir(dirname(contract), { recursive: true });
 await copyFile(source, contract);
-execFileSync('npx', ['openapi-typescript', contract, '-o', types], { cwd: root, stdio: 'inherit' });
+const ast = await openapiTS(new URL(`file://${contract}`));
+await writeFile(types, astToString(ast));
 console.log(`Synced ${source}\n  -> api/openapi.json\n  -> src/api/schema.d.ts`);
