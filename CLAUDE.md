@@ -28,3 +28,16 @@ A reviewer session checks PRs in both repos.
 ## Branches and PRs
 - `dev` is the integration branch; branch features off `dev` and open PRs into `dev`.
 - If a PR depends on an unmerged backend PR, link it in the PR body.
+
+## Talking to the other agents
+Sessions on this machine message each other with SendMessage (find them with ListAgents). The user may
+rename them to whisky-backend / whisky-ui / whisky-reviewer; until then use ListAgents to find them.
+- PR opened or updated → message the reviewer. First line `review-request: ui#<n> <title>`, then one
+  line each: what changed, which contract version it was synced against, which backend PR it depends
+  on (if any).
+- `contract-changed: backend#<n>` from the backend means an API change merged → run `api:sync`.
+- `review-done: ui#<n> — <k> blocking, <m> minor` from the reviewer → fix, push, reply on each GitHub
+  comment, then message the reviewer `fixes-pushed: ui#<n>`.
+- Need an endpoint or field the contract lacks → message the backend with what the screen needs;
+  don't invent it.
+- GitHub PR comments stay the record; messages only announce that something is ready.
