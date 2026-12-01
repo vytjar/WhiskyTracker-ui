@@ -81,6 +81,16 @@ This is the main feature: quiet shelf-price changes across stores.
 - `GET /api/me`: `401` when not signed in, otherwise display name, email, avatar URL. The UI
   uses this to decide between showing "Sign in" and the user menu.
 
+### Ownership and CSRF (applies to everything below)
+
+- The API enforces ownership, not the UI. `PATCH`/`DELETE /api/me/watchlist/{id}` and
+  `POST /api/me/notifications/{id}/read` must return `404` for an id that belongs to another user
+  (rather than `403`, so they don't reveal that the id exists).
+- The session cookie is `HttpOnly`, `Secure` and `SameSite=Lax` (or `Strict`). Mutating calls
+  (`POST`/`PATCH`/`DELETE` under `/api/me` and `POST /api/auth/logout`) also need CSRF protection:
+  ASP.NET antiforgery, or reject requests that aren't `Content-Type: application/json`. The UI
+  always sends JSON. If antiforgery is used, document in the contract how the UI gets the token.
+
 ### Watchlist — `/api/me/watchlist`
 
 - `GET`: the user's items. Each has `id`, `targetPrice`, `createdAt`, and the followed product
