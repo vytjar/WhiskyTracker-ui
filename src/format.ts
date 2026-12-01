@@ -3,6 +3,7 @@ const litreFormat = new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 2 })
 const abvFormat = new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short' });
 const dateTimeFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short', timeStyle: 'short' });
+const timeFormat = new Intl.DateTimeFormat('lt-LT', { timeStyle: 'short' });
 const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
 /** Shelf price in EUR, e.g. "45,99 €". */
@@ -12,6 +13,10 @@ export function formatPrice(value: number): string {
 
 export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso));
+}
+
+export function formatTime(ms: number): string {
+  return timeFormat.format(new Date(ms));
 }
 
 export function formatDateTime(iso: string): string {
