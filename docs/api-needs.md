@@ -36,14 +36,16 @@ Covers the home page and search.
 - per result: product `id`, `name`, `brand`, `ageYears`, `volumeMl`, `abv`, an image URL (any
   listing's `ImageUrl`), the **lowest current shelf price** and which store has it, how many stores
   list it, and whether any of them has it in stock
-- Listings that aren't matched to a product (`ProductId` null) should still be findable, either as
-  single-listing results or by giving every listing a product. The UI needs one id to link to.
+- Every listing belongs to a product (since backend#9, single-store bottles included), so the
+  product id is the only id the UI links to.
 
 ### Product — `GET /api/products/{id}`
 
 The product page.
 
 - product attributes as above, plus `ean`
+- product ids are stable, but when two products merge the absorbed id goes away: that returns
+  `404` ProblemDetails, which the UI shows as "not found"
 - every listing of it: listing `id`, store (`code`, `name`), `url` (link out to the store),
   `rawName`, current shelf price, `inStock`, `lastSeenAt`, `isActive`, and when the price last
   changed
