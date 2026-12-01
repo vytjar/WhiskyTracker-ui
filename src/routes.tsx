@@ -1,8 +1,8 @@
 import type { RouteObject } from 'react-router';
 import { Layout } from './components/Layout';
+import { Loading } from './components/QueryStatus';
 import { SearchPage } from './pages/SearchPage';
 import { ChangesPage } from './pages/ChangesPage';
-import { ProductPage } from './pages/ProductPage';
 import { WatchlistPage } from './pages/WatchlistPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -10,10 +10,16 @@ import { NotFoundPage } from './pages/NotFoundPage';
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
+    // Shown while a lazy route's code loads on a direct visit.
+    hydrateFallbackElement: <Loading />,
     children: [
       { index: true, element: <SearchPage /> },
       { path: 'changes', element: <ChangesPage /> },
-      { path: 'product/:id', element: <ProductPage /> },
+      {
+        path: 'product/:id',
+        // The chart library is only needed here, so it stays out of the first-load bundle.
+        lazy: () => import('./pages/ProductPage').then((m) => ({ Component: m.ProductPage })),
+      },
       { path: 'watchlist', element: <WatchlistPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: '*', element: <NotFoundPage /> },

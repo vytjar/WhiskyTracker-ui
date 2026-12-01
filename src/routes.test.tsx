@@ -25,9 +25,12 @@ describe('app shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeInTheDocument();
   });
 
-  it('routes /product/:id to the product page', () => {
+  it('routes /product/:id to the product page', async () => {
+    // No mock for product 42: the API's 404 shows the product page's not-found state.
     renderAt('/product/42');
-    expect(screen.getByRole('heading', { level: 1, name: 'Product 42' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Product not found' }),
+    ).toBeInTheDocument();
   });
 
   it('shows not found for unknown paths', () => {
