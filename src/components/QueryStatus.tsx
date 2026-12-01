@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { errorMessage } from '../api/errors';
 import styles from './QueryStatus.module.css';
 
@@ -22,6 +23,6 @@ export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () 
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className={styles.status}>{children}</p>;
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className={`${styles.status} ${styles.empty}`}>{children}</div>;
 }

@@ -25,6 +25,11 @@ describe('app shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeInTheDocument();
   });
 
+  it('routes /product/:id to the product page', () => {
+    renderAt('/product/42');
+    expect(screen.getByRole('heading', { level: 1, name: 'Product 42' })).toBeInTheDocument();
+  });
+
   it('shows not found for unknown paths', () => {
     renderAt('/nope');
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();

@@ -307,9 +307,9 @@ export interface operations {
     SearchProducts: {
         parameters: {
             query?: {
-                /** @description Words to search for in product and store names; accents and case are ignored. */
+                /** @description Words to search for in the product name, brand and the stores' own names for it; each word must start a word, accents and case are ignored. */
                 q?: string;
-                /** @description Only products listed by this store (store code). */
+                /** @description Only products listed by this store (store code, any case). */
                 store?: string;
                 /** @description Only products that some store has in stock. */
                 inStock?: boolean;
@@ -414,10 +414,10 @@ export interface operations {
             query?: {
                 /** @description Only changes at or after this time. Defaults to 7 days ago; at most 90 days back. */
                 since?: string;
-                /** @description Only changes at this store (store code). */
+                /** @description Only changes at this store (store code, any case). */
                 store?: string;
-                /** @description Only changes of this kind: new, priceChange, stockChange or gone. */
-                kind?: string;
+                /** @description Only changes of this kind. */
+                kind?: components["schemas"]["ChangeKind"];
                 page?: number;
                 pageSize?: number;
             };

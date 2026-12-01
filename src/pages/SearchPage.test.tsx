@@ -88,4 +88,49 @@ describe('SearchPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Bad query');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('shows an error, not a blank page, when the proxy answers with an empty body', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', () => ({ status: 502 }));
+    renderAt('/');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The server is having trouble');
+  });
+
+  it('clears the box when the URL loses the query (nav link to search)', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', page([lagavulin]));
+    renderAt('/?q=lagavulin');
+    expect(screen.getByRole('searchbox')).toHaveValue('lagavulin');
+    await userEvent.click(screen.getByRole('link', { name: 'Search' }));
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+    await waitFor(() => expect(productRequests().at(-1)?.searchParams.get('q')).toBeNull());
+  });
+
+  it('offers a way back from a page past the end', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', (url) =>
+      url.searchParams.get('page') === '1'
+        ? { body: page([lagavulin], 30) }
+        : { body: { items: [], page: 5, pageSize: 20, total: 30 } },
+    );
+    renderAt('/?page=5');
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to page 1' }));
+    expect(await screen.findByRole('link', { name: /Lagavulin 16/ })).toBeInTheDocument();
+  });
+
+  it('ignores a page that is not a positive integer', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', page([]));
+    renderAt('/?page=2.5&q=%20ardbeg%20');
+    await screen.findByText('Nothing found for “ardbeg”.');
+    expect(productRequests()[0]?.searchParams.get('page')).toBe('1');
+    expect(productRequests()).toHaveLength(1);
+  });
+
+  it('keeps an unknown store filter visible in the select', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', page([]));
+    renderAt('/?store=gone');
+    expect(await screen.findByRole('combobox', { name: 'Store' })).toHaveDisplayValue('gone');
+  });
 });

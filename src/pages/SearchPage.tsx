@@ -9,17 +9,31 @@ import { useDebounced } from '../useDebounced';
 import styles from './SearchPage.module.css';
 
 const PAGE_SIZE = 20;
+const MAX_PAGE = 100_000;
+
+/** A positive integer page from the URL; anything else is page 1. */
+function parsePage(raw: string | null): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_PAGE ? n : 1;
+}
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
-  const q = params.get('q') ?? '';
+  const q = (params.get('q') ?? '').trim();
   const store = params.get('store') ?? '';
   const inStock = params.get('inStock') === '1';
-  const page = Math.max(1, Number(params.get('page')) || 1);
+  const page = parsePage(params.get('page'));
 
   // Typing updates the box immediately; the URL (and the request) follow after a pause.
   const [text, setText] = useState(q);
   const debounced = useDebounced(text.trim(), 300);
+
+  // The URL can also change on its own (nav link to "/", back/forward): then the box follows it.
+  const [lastQ, setLastQ] = useState(q);
+  if (q !== lastQ) {
+    setLastQ(q);
+    if (q !== debounced) setText(q);
+  }
 
   function update(changes: Record<string, string | null>) {
     setParams(
@@ -80,6 +94,10 @@ export function SearchPage() {
             onChange={(e) => update({ store: e.target.value || null, page: null })}
           >
             <option value="">All stores</option>
+            {/* Keep an unknown or not-yet-loaded ?store= visible rather than showing "All stores". */}
+            {store && !stores.data?.some((s) => s.code === store) && (
+              <option value={store}>{store}</option>
+            )}
             {stores.data?.map((s) => (
               <option key={s.code} value={s.code}>
                 {s.name}
@@ -101,6 +119,13 @@ export function SearchPage() {
         <Loading />
       ) : results.isError ? (
         <ErrorMessage error={results.error} onRetry={() => results.refetch()} />
+      ) : results.data.items.length === 0 && results.data.total > 0 ? (
+        <Empty>
+          This page is past the end of the results.{' '}
+          <button type="button" className="button" onClick={() => update({ page: null })}>
+            Back to page 1
+          </button>
+        </Empty>
       ) : results.data.items.length === 0 ? (
         <Empty>{q ? `Nothing found for “${q}”.` : 'No products yet.'}</Empty>
       ) : (

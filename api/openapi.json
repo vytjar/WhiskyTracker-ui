@@ -42,7 +42,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Words to search for in product and store names; accents and case are ignored.",
+            "description": "Words to search for in the product name, brand and the stores' own names for it; each word must start a word, accents and case are ignored.",
             "schema": {
               "type": "string"
             }
@@ -50,7 +50,7 @@
           {
             "name": "store",
             "in": "query",
-            "description": "Only products listed by this store (store code).",
+            "description": "Only products listed by this store (store code, any case).",
             "schema": {
               "type": "string"
             }
@@ -228,7 +228,7 @@
           {
             "name": "store",
             "in": "query",
-            "description": "Only changes at this store (store code).",
+            "description": "Only changes at this store (store code, any case).",
             "schema": {
               "type": "string"
             }
@@ -236,9 +236,9 @@
           {
             "name": "kind",
             "in": "query",
-            "description": "Only changes of this kind: new, priceChange, stockChange or gone.",
+            "description": "Only changes of this kind.",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/ChangeKind"
             }
           },
           {

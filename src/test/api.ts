@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
-type Handler = (url: URL) => { status?: number; body: unknown };
+/** `body: undefined` sends an empty body (e.g. a bare 502 from the reverse proxy). */
+type Handler = (url: URL) => { status?: number; body?: unknown };
 
 const handlers = new Map<string, Handler>();
 export const requests: URL[] = [];
@@ -36,6 +37,7 @@ vi.stubGlobal(
       });
     }
     const { status = 200, body } = handler(url);
+    if (body === undefined) return new Response(null, { status });
     return new Response(JSON.stringify(body), {
       status,
       headers: {

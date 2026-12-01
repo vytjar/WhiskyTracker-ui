@@ -9,6 +9,7 @@ describe('format', () => {
   it('joins known attributes', () => {
     expect(formatAttributes({ ageYears: 12, volumeMl: 700, abv: 40 })).toBe('12 yo · 700 ml · 40%');
     expect(formatAttributes({ ageYears: null, volumeMl: 1000, abv: null })).toBe('1 l');
+    expect(formatAttributes({ volumeMl: 1750 })).toBe('1,75 l');
     expect(formatAttributes({})).toBe('');
   });
 

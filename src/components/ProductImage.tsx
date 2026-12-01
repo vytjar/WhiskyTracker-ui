@@ -3,9 +3,10 @@ import styles from './ProductImage.module.css';
 
 /** Store image of the bottle; a neutral placeholder if there is none or it fails to load. */
 export function ProductImage({ src, size }: { src: string | null | undefined; size: number }) {
-  const [failed, setFailed] = useState(false);
+  // Remember which src failed, so a new src (another product) gets its own chance to load.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const style = { width: size, height: size };
-  if (!src || failed)
+  if (!src || failedSrc === src)
     return <div className={styles.placeholder} style={style} aria-hidden="true" />;
   return (
     <img
@@ -16,7 +17,7 @@ export function ProductImage({ src, size }: { src: string | null | undefined; si
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   );
 }

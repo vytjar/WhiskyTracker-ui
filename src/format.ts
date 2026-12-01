@@ -1,4 +1,5 @@
 const priceFormat = new Intl.NumberFormat('lt-LT', { style: 'currency', currency: 'EUR' });
+const litreFormat = new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short' });
 const dateTimeFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short', timeStyle: 'short' });
 const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -40,7 +41,9 @@ export function formatAttributes(p: {
   const parts: string[] = [];
   if (p.ageYears != null) parts.push(`${p.ageYears} yo`);
   if (p.volumeMl != null)
-    parts.push(p.volumeMl >= 1000 ? `${p.volumeMl / 1000} l` : `${p.volumeMl} ml`);
+    parts.push(
+      p.volumeMl >= 1000 ? `${litreFormat.format(p.volumeMl / 1000)} l` : `${p.volumeMl} ml`,
+    );
   if (p.abv != null) parts.push(`${p.abv}%`);
   return parts.join(' · ');
 }

@@ -13,6 +13,11 @@ export function isNotFound(error: unknown): boolean {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof TypeError) return 'Could not reach the server. Check your connection.';
-  if (isProblem(error)) return error.detail ?? error.title ?? `Request failed (${error.status})`;
+  if (isProblem(error)) {
+    if (error.status != null && error.status >= 500 && !error.detail) {
+      return 'The server is having trouble right now. Try again in a moment.';
+    }
+    return error.detail || error.title || `Request failed (${error.status})`;
+  }
   return 'Something went wrong.';
 }
