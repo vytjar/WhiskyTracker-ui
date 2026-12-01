@@ -1,0 +1,450 @@
+export interface paths {
+    "/api/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stores and when their prices were last updated */
+        get: operations["GetStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search products
+         * @description Products sold in the most stores come first, then by name.
+         */
+        get: operations["SearchProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A product with every store listing of it */
+        get: operations["GetProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price history of a product, one series per store listing */
+        get: operations["GetProductHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent shelf-price, stock and listing changes, newest first */
+        get: operations["GetChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        ChangeDto: {
+            kind: components["schemas"]["ChangeKind"];
+            /**
+             * Format: date-time
+             * @description When the change was seen; for Gone, when the listing was last seen.
+             */
+            at: string;
+            /** Format: int32 */
+            listingId: number;
+            /**
+             * Format: int32
+             * @description Null only for a listing that hasn't been matched to a product yet (matching runs after each scrape).
+             */
+            productId: null | number;
+            productName: null | string;
+            listingName: string;
+            store: components["schemas"]["StoreRef"];
+            /** Format: double */
+            previousPrice: null | number;
+            /** Format: double */
+            price: null | number;
+            previousInStock: null | boolean;
+            inStock: null | boolean;
+        };
+        /** @enum {unknown} */
+        ChangeKind: "new" | "priceChange" | "stockChange" | "gone";
+        HttpValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            errors?: {
+                [key: string]: string[];
+            };
+        };
+        ListingDto: {
+            /** Format: int32 */
+            id: number;
+            store: components["schemas"]["StoreRef"];
+            /** @description Link to the product on the store's site. */
+            url: string;
+            /** @description The store's own product name. */
+            rawName: string;
+            /**
+             * Format: double
+             * @description Current shelf price in EUR; null if never seen with a price.
+             */
+            price: null | number;
+            inStock: boolean;
+            /**
+             * Format: date-time
+             * @description When the current price was first seen.
+             */
+            priceSince: null | string;
+            /**
+             * Format: date-time
+             * @description When the listing was last seen in a scrape.
+             */
+            lastSeenAt: string;
+            /** @description False once the listing disappeared from the store. */
+            isActive: boolean;
+        };
+        ListingHistory: {
+            /** Format: int32 */
+            listingId: number;
+            store: components["schemas"]["StoreRef"];
+            isActive: boolean;
+            /** Format: date-time */
+            lastSeenAt: string;
+            snapshots: components["schemas"]["SnapshotDto"][];
+        };
+        PagedResultOfChangeDto: {
+            items: components["schemas"]["ChangeDto"][];
+            /**
+             * Format: int32
+             * @description 1-based page number.
+             */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description Total number of items across all pages.
+             */
+            total: number;
+        };
+        PagedResultOfProductSummary: {
+            items: components["schemas"]["ProductSummary"][];
+            /**
+             * Format: int32
+             * @description 1-based page number.
+             */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description Total number of items across all pages.
+             */
+            total: number;
+        };
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+        };
+        ProductDetail: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            brand: null | string;
+            /** Format: int32 */
+            ageYears: null | number;
+            /** Format: int32 */
+            volumeMl: null | number;
+            /** Format: double */
+            abv: null | number;
+            ean: null | string;
+            imageUrl: null | string;
+            /** Format: double */
+            lowestPrice: null | number;
+            lowestPriceStore: null | components["schemas"]["StoreRef"];
+            /** Format: int32 */
+            storeCount: number;
+            inStock: boolean;
+            listings: components["schemas"]["ListingDto"][];
+        };
+        ProductHistory: {
+            /** Format: int32 */
+            productId: number;
+            listings: components["schemas"]["ListingHistory"][];
+        };
+        ProductSummary: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            brand: null | string;
+            /** Format: int32 */
+            ageYears: null | number;
+            /** Format: int32 */
+            volumeMl: null | number;
+            /** Format: double */
+            abv: null | number;
+            imageUrl: null | string;
+            /**
+             * Format: double
+             * @description Lowest current shelf price in EUR among listings that are in stock; if none is in stock, among all active listings. Null if no active listing has a price.
+             */
+            lowestPrice: null | number;
+            lowestPriceStore: null | components["schemas"]["StoreRef"];
+            /**
+             * Format: int32
+             * @description Number of stores currently listing this product.
+             */
+            storeCount: number;
+            /** @description True if any store currently has it in stock. */
+            inStock: boolean;
+        };
+        SnapshotDto: {
+            /** Format: date-time */
+            scrapedAt: string;
+            /** Format: double */
+            price: number;
+            inStock: boolean;
+        };
+        StoreDto: {
+            code: string;
+            name: string;
+            baseUrl: string;
+            /**
+             * Format: date-time
+             * @description When the last successful scrape finished; null if there hasn't been one.
+             */
+            lastSuccessfulScrapeAt: null | string;
+        };
+        StoreRef: {
+            code: string;
+            name: string;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    GetStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDto"][];
+                };
+            };
+        };
+    };
+    SearchProducts: {
+        parameters: {
+            query?: {
+                /** @description Words to search for in product and store names; accents and case are ignored. */
+                q?: string;
+                /** @description Only products listed by this store (store code). */
+                store?: string;
+                /** @description Only products that some store has in stock. */
+                inStock?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfProductSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProductHistory: {
+        parameters: {
+            query?: {
+                /** @description Only snapshots from this time on (the last one before it is included, so lines start at 'from'). */
+                from?: string;
+                /** @description Only snapshots up to this time. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHistory"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetChanges: {
+        parameters: {
+            query?: {
+                /** @description Only changes at or after this time. Defaults to 7 days ago; at most 90 days back. */
+                since?: string;
+                /** @description Only changes at this store (store code). */
+                store?: string;
+                /** @description Only changes of this kind: new, priceChange, stockChange or gone. */
+                kind?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfChangeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+}

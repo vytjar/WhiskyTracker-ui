@@ -1,0 +1,17 @@
+.status {
+  margin: var(--space-4) 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.error p {
+  margin: 0;
+}

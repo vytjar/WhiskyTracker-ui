@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { formatAttributes, formatPrice, formatRelative } from './format';
+
+describe('format', () => {
+  it('formats shelf prices in EUR', () => {
+    expect(formatPrice(45.99).replace(/\s/g, ' ')).toBe('45,99 €');
+  });
+
+  it('joins known attributes', () => {
+    expect(formatAttributes({ ageYears: 12, volumeMl: 700, abv: 40 })).toBe('12 yo · 700 ml · 40%');
+    expect(formatAttributes({ ageYears: null, volumeMl: 1000, abv: null })).toBe('1 l');
+    expect(formatAttributes({})).toBe('');
+  });
+
+  it('formats relative times', () => {
+    const now = Date.parse('2026-12-01T12:00:00Z');
+    expect(formatRelative('2026-12-01T09:00:00Z', now)).toBe('3 hours ago');
+    expect(formatRelative('2026-11-30T12:00:00Z', now)).toBe('yesterday');
+    expect(formatRelative('2026-12-01T11:59:30Z', now)).toBe('just now');
+  });
+});

@@ -1,0 +1,886 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "WhiskyTracker API",
+    "description": "Shelf prices of whisky in Lithuanian stores. Prices are EUR shelf prices; Lithuanian law bans alcohol discounts, so there are no sale prices.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/stores": {
+      "get": {
+        "tags": [
+          "Stores"
+        ],
+        "summary": "Stores and when their prices were last updated",
+        "operationId": "GetStores",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Search products",
+        "description": "Products sold in the most stores come first, then by name.",
+        "operationId": "SearchProducts",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words to search for in product and store names; accents and case are ignored.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Only products listed by this store (store code).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inStock",
+            "in": "query",
+            "description": "Only products that some store has in stock.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfProductSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{id}": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "A product with every store listing of it",
+        "operationId": "GetProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{id}/history": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Price history of a product, one series per store listing",
+        "operationId": "GetProductHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Only snapshots from this time on (the last one before it is included, so lines start at 'from').",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Only snapshots up to this time.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductHistory"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "tags": [
+          "Changes"
+        ],
+        "summary": "Recent shelf-price, stock and listing changes, newest first",
+        "operationId": "GetChanges",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "Only changes at or after this time. Defaults to 7 days ago; at most 90 days back.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Only changes at this store (store code).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only changes of this kind: new, priceChange, stockChange or gone.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfChangeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChangeDto": {
+        "required": [
+          "kind",
+          "at",
+          "listingId",
+          "productId",
+          "productName",
+          "listingName",
+          "store",
+          "previousPrice",
+          "price",
+          "previousInStock",
+          "inStock"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "at": {
+            "type": "string",
+            "description": "When the change was seen; for Gone, when the listing was last seen.",
+            "format": "date-time"
+          },
+          "listingId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Null only for a listing that hasn't been matched to a product yet (matching runs after each scrape).",
+            "format": "int32"
+          },
+          "productName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "listingName": {
+            "type": "string"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "previousPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "price": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "previousInStock": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "inStock": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "ChangeKind": {
+        "enum": [
+          "new",
+          "priceChange",
+          "stockChange",
+          "gone"
+        ]
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ListingDto": {
+        "required": [
+          "id",
+          "store",
+          "url",
+          "rawName",
+          "price",
+          "inStock",
+          "priceSince",
+          "lastSeenAt",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "url": {
+            "type": "string",
+            "description": "Link to the product on the store's site."
+          },
+          "rawName": {
+            "type": "string",
+            "description": "The store's own product name."
+          },
+          "price": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Current shelf price in EUR; null if never seen with a price.",
+            "format": "double"
+          },
+          "inStock": {
+            "type": "boolean"
+          },
+          "priceSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the current price was first seen.",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "description": "When the listing was last seen in a scrape.",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the listing disappeared from the store."
+          }
+        }
+      },
+      "ListingHistory": {
+        "required": [
+          "listingId",
+          "store",
+          "isActive",
+          "lastSeenAt",
+          "snapshots"
+        ],
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotDto"
+            }
+          }
+        }
+      },
+      "PagedResultOfChangeDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "description": "1-based page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResultOfProductSummary": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "description": "1-based page number.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of items across all pages.",
+            "format": "int32"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProductDetail": {
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "ageYears",
+          "volumeMl",
+          "abv",
+          "ean",
+          "imageUrl",
+          "lowestPrice",
+          "lowestPriceStore",
+          "storeCount",
+          "inStock",
+          "listings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ageYears": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "volumeMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "abv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "ean": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lowestPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lowestPriceStore": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StoreRef"
+              }
+            ]
+          },
+          "storeCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inStock": {
+            "type": "boolean"
+          },
+          "listings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingDto"
+            }
+          }
+        }
+      },
+      "ProductHistory": {
+        "required": [
+          "productId",
+          "listings"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "listings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingHistory"
+            }
+          }
+        }
+      },
+      "ProductSummary": {
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "ageYears",
+          "volumeMl",
+          "abv",
+          "imageUrl",
+          "lowestPrice",
+          "lowestPriceStore",
+          "storeCount",
+          "inStock"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ageYears": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "volumeMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "abv": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lowestPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Lowest current shelf price in EUR among listings that are in stock; if none is in stock, among all active listings. Null if no active listing has a price.",
+            "format": "double"
+          },
+          "lowestPriceStore": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The store with LowestPrice.",
+                "$ref": "#/components/schemas/StoreRef"
+              }
+            ]
+          },
+          "storeCount": {
+            "type": "integer",
+            "description": "Number of stores currently listing this product.",
+            "format": "int32"
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "True if any store currently has it in stock."
+          }
+        }
+      },
+      "SnapshotDto": {
+        "required": [
+          "scrapedAt",
+          "price",
+          "inStock"
+        ],
+        "type": "object",
+        "properties": {
+          "scrapedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "inStock": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StoreDto": {
+        "required": [
+          "code",
+          "name",
+          "baseUrl",
+          "lastSuccessfulScrapeAt"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "lastSuccessfulScrapeAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the last successful scrape finished; null if there hasn't been one.",
+            "format": "date-time"
+          }
+        }
+      },
+      "StoreRef": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Stores"
+    },
+    {
+      "name": "Products"
+    },
+    {
+      "name": "Changes"
+    }
+  ]
+}
