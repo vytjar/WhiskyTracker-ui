@@ -3,7 +3,7 @@
 import { copyFile, mkdir, access, writeFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = resolve(process.argv[2] ?? resolve(root, '../WhiskyTracker/contract/openapi.json'));
@@ -23,6 +23,6 @@ try {
 
 await mkdir(dirname(contract), { recursive: true });
 await copyFile(source, contract);
-const ast = await openapiTS(new URL(`file://${contract}`));
+const ast = await openapiTS(pathToFileURL(contract));
 await writeFile(types, astToString(ast));
 console.log(`Synced ${source}\n  -> api/openapi.json\n  -> src/api/schema.d.ts`);
