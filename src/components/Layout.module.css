@@ -1,0 +1,106 @@
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'header' 'main' 'nav';
+}
+
+.header {
+  grid-area: header;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.main {
+  grid-area: main;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+/* Phone: bottom tab bar within thumb reach. */
+.nav {
+  grid-area: nav;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.active {
+  color: var(--accent);
+}
+
+/* Wide screens: nav moves into the header row as text links. */
+@media (min-width: 768px) {
+  .shell {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'header nav' 'main main';
+  }
+
+  .header {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    padding: 0 var(--space-4);
+    border-top: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+  }
+
+  .tab:hover {
+    background: var(--surface-2);
+  }
+
+  .active {
+    background: var(--surface-2);
+  }
+}
