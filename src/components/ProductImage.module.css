@@ -1,0 +1,11 @@
+.image,
+.placeholder {
+  flex: none;
+  border-radius: calc(var(--radius) - 4px);
+  background: #fff;
+  object-fit: contain;
+}
+
+.placeholder {
+  background: var(--surface-2);
+}
