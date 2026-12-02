@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client';
 import { mockApi, requests } from '../test/api';
 import { renderAt } from '../test/render';
@@ -34,9 +34,16 @@ function changeRequests() {
   return requests.filter((u) => u.pathname === '/api/changes');
 }
 
-/** Midnight-safe: "today" is the current hour, "yesterday" is 24 hours back. */
 const today = hoursAgo(0);
-const yesterday = hoursAgo(24);
+/** Local noon of the previous calendar day: "24 hours ago" is still today on a 25-hour DST day. */
+const yesterday = (() => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).toISOString();
+})();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('ChangesPage', () => {
   it('shows price changes by default, grouped by day, as shelf prices only', async () => {
@@ -94,11 +101,16 @@ describe('ChangesPage', () => {
               }),
               change({ kind: 'new', listingId: 3, previousPrice: null, previousInStock: null }),
               change({
+                // As the API sends it: the last shelf price in previousPrice, price null.
                 kind: 'gone',
                 listingId: 4,
                 productId: null,
                 productName: null,
                 listingName: 'Viskis X',
+                previousPrice: 34.99,
+                price: null,
+                previousInStock: true,
+                inStock: null,
               }),
             ],
       ),
@@ -109,11 +121,37 @@ describe('ChangesPage', () => {
     expect(await screen.findByText('Out of stock')).toBeInTheDocument();
     expect(screen.getByText('New listing')).toBeInTheDocument();
     expect(screen.getByText('No longer listed')).toBeInTheDocument();
+    expect(screen.getByText(/^34,99\s€$/)).toBeInTheDocument();
     // Not matched to a product yet: shown, but not a link.
     expect(screen.getByText('Viskis X')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Viskis X' })).toBeNull();
     expect(router.state.location.search).toBe('?kind=all');
     expect(changeRequests().at(-1)?.searchParams.get('kind')).toBeNull();
+  });
+
+  it('keeps the 90-day period inside the API window', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/changes', page([change({})]));
+    renderAt('/changes?days=90');
+    await screen.findByText('1 price change in the last 90 days');
+    const since = Date.parse(changeRequests()[0]!.searchParams.get('since')!);
+    const limit = Date.now() - 90 * 86_400_000;
+    expect(since).toBeGreaterThan(limit + 60_000);
+    expect(since).toBeLessThan(limit + 10 * 60_000);
+  });
+
+  it('computes since per request, so a refetch in a long-open tab moves forward', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    mockApi('/api/stores', stores);
+    mockApi('/api/changes', page([change({})]));
+    const { client } = renderAt('/changes?days=1');
+    await screen.findByText('1 price change in the last 24 hours');
+    const first = Date.parse(changeRequests()[0]!.searchParams.get('since')!);
+
+    vi.setSystemTime(Date.now() + 5 * 3_600_000);
+    await act(() => client.refetchQueries({ queryKey: ['get', '/api/changes'] }));
+    const second = Date.parse(changeRequests().at(-1)!.searchParams.get('since')!);
+    expect(second - first).toBeGreaterThanOrEqual(5 * 3_600_000);
   });
 
   it('sends the period as since, and the store filter', async () => {

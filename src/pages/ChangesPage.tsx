@@ -1,7 +1,6 @@
-import { keepPreviousData } from '@tanstack/react-query';
-import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { api, type Schemas } from '../api/client';
+import { api, fetchClient, type Schemas } from '../api/client';
 import { Pager } from '../components/Pager';
 import { Empty, ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
 import { formatDate, formatPrice, formatTime } from '../format';
@@ -29,6 +28,19 @@ const periods = [
   { days: 90, label: '90 days' },
 ] as const;
 const DEFAULT_DAYS = 7;
+const MAX_DAYS = 90; // the API rejects a `since` further back than this
+
+/**
+ * `since` for a period, computed when the request is sent (not when the page opened), so an
+ * open tab's "last 24 hours" keeps moving. The widest period stays a few minutes inside the
+ * API's window: the server's clock has moved on by the time the request arrives, and phone
+ * clocks drift.
+ */
+function sinceFor(days: number, now = Date.now()): string | undefined {
+  if (days === DEFAULT_DAYS) return undefined; // the API's own default, on the server's clock
+  const margin = days >= MAX_DAYS ? 5 * 60_000 : 0;
+  return new Date(now - days * 86_400_000 + margin).toISOString();
+}
 
 function parseKind(raw: string | null) {
   return kinds.find((k) => k.value === raw) ?? kinds[0]!;
@@ -45,13 +57,6 @@ export function ChangesPage() {
   const days = parseDays(params.get('days'));
   const page = parsePage(params.get('page'));
 
-  // Fixed when the page opens, so the request (and its cache key) doesn't change on every render.
-  const [openedAt] = useState(() => Date.now());
-  const since =
-    days === DEFAULT_DAYS // the API's own default
-      ? undefined
-      : new Date(openedAt - days * 86_400_000).toISOString();
-
   function update(changes: Record<string, string | null>) {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -64,22 +69,24 @@ export function ChangesPage() {
   }
 
   const stores = api.useQuery('get', '/api/stores', {}, { staleTime: 10 * 60_000 });
-  const changes = api.useQuery(
-    'get',
-    '/api/changes',
-    {
-      params: {
-        query: {
-          kind: kind.value === 'all' ? undefined : kind.value,
-          store: store || undefined,
-          since,
-          page,
-          pageSize: PAGE_SIZE,
-        },
-      },
+  const filters = {
+    kind: kind.value === 'all' ? undefined : kind.value,
+    store: store || undefined,
+    page,
+    pageSize: PAGE_SIZE,
+  };
+  // Keyed by the period, not by `since`: the key stays put while `since` is computed per request.
+  const changes = useQuery({
+    queryKey: ['get', '/api/changes', { ...filters, days }],
+    queryFn: async ({ signal }) => {
+      const { data } = await fetchClient.GET('/api/changes', {
+        params: { query: { ...filters, since: sinceFor(days) } },
+        signal,
+      });
+      return data!; // non-OK responses throw in the client middleware
     },
-    { placeholderData: keepPreviousData },
-  );
+    placeholderData: keepPreviousData,
+  });
 
   const period = periods.find((p) => p.days === days)!;
   const storeName = stores.data?.find((s) => s.code === store)?.name ?? store;
@@ -173,9 +180,15 @@ export function ChangesPage() {
             <InlineError error={changes.error} onRetry={() => changes.refetch()} />
           )}
           <p className={styles.count} aria-live="polite">
-            {changes.data.total} {kind.noun[changes.data.total === 1 ? 0 : 1]} {scope}
+            {changes.isPlaceholderData
+              ? // The rows below are still the previous filter's; don't describe them as the new one.
+                'Loading…'
+              : `${changes.data.total} ${kind.noun[changes.data.total === 1 ? 0 : 1]} ${scope}`}
           </p>
-          <div aria-busy={changes.isFetching}>
+          <div
+            aria-busy={changes.isFetching}
+            className={changes.isPlaceholderData ? styles.stale : undefined}
+          >
             {byDay(changes.data.items).map(([day, items]) => (
               <section key={day} className={styles.day} aria-label={dayLabel(day)}>
                 <h2 className={styles.dayHeading}>{dayLabel(day)}</h2>
@@ -266,10 +279,13 @@ function ChangeValue({ change: c }: { change: Change }) {
         </span>
       );
     case 'gone':
+      // The API sends the last shelf price as previousPrice; price is null.
       return (
         <span className={styles.value}>
           <span className={styles.label}>No longer listed</span>
-          {price && <span className={styles.previous}>{price}</span>}
+          {c.previousPrice != null && (
+            <span className={styles.previous}>{formatPrice(c.previousPrice)}</span>
+          )}
         </span>
       );
   }
