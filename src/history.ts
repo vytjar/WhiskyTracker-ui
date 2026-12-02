@@ -55,7 +55,10 @@ export function toStepData(
   return { xs, series };
 }
 
-/** True when no listing has more than one snapshot, i.e. nothing has changed yet. */
+/**
+ * True when no listing's shelf price has changed since tracking started. Snapshots are also
+ * written on stock changes, so compare prices rather than count snapshots.
+ */
 export function hasNoChanges(listings: Schemas['ListingHistory'][]): boolean {
-  return listings.every((l) => l.snapshots.length <= 1);
+  return listings.every((l) => l.snapshots.every((s) => s.price === l.snapshots[0]!.price));
 }

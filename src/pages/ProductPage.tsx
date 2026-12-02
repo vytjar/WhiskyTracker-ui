@@ -7,7 +7,7 @@ import { ProductImage } from '../components/ProductImage';
 import { ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
 import { formatAttributes, formatDate, formatDateTime, formatPrice } from '../format';
 import { hasNoChanges, toStepData } from '../history';
-import { storeColors } from '../storeColors';
+import { listingKeys, type ListingKey } from '../listingKeys';
 import styles from './ProductPage.module.css';
 
 type Listing = Schemas['ListingDto'];
@@ -28,10 +28,7 @@ export function ProductPage() {
 
   const product = api.useQuery('get', '/api/products/{id}', path, { enabled: valid });
   const history = api.useQuery('get', '/api/products/{id}/history', path, { enabled: valid });
-  const colors = useMemo(
-    () => storeColors(product.data?.listings.map((l) => l.store.code) ?? []),
-    [product.data],
-  );
+  const keys = useMemo(() => listingKeys(product.data?.listings ?? []), [product.data]);
 
   if (!valid || isNotFound(product.error)) {
     return (
@@ -76,9 +73,9 @@ export function ProductPage() {
         <ul className={styles.listings}>
           {listings.map((l) => (
             <li key={l.id} className={l.isActive ? undefined : styles.inactive}>
-              <span className={styles.key} style={{ background: colors.get(l.store.code) }} />
+              <span className={styles.key} style={{ background: keys.get(l.id)?.color }} />
               <div className={styles.store}>
-                <span className={styles.storeName}>{l.store.name}</span>
+                <span className={styles.storeName}>{keys.get(l.id)?.label ?? l.store.name}</span>
                 <span className={styles.status}>
                   {!l.isActive ? (
                     `No longer listed · last seen ${formatDate(l.lastSeenAt)}`
@@ -121,7 +118,7 @@ export function ProductPage() {
             {history.isError && (
               <InlineError error={history.error} onRetry={() => history.refetch()} />
             )}
-            <HistoryView listings={history.data.listings} colorOf={colors} />
+            <HistoryView listings={history.data.listings} keys={keys} />
           </>
         )}
       </section>
@@ -131,16 +128,20 @@ export function ProductPage() {
 
 function HistoryView({
   listings,
-  colorOf,
+  keys,
 }: {
   listings: Schemas['ListingHistory'][];
-  colorOf: Map<string, string>;
+  keys: Map<number, ListingKey>;
 }) {
   const withData = useMemo(() => listings.filter((l) => l.snapshots.length > 0), [listings]);
   const data = useMemo(() => toStepData(withData), [withData]);
   const colors = useMemo(
-    () => data.series.map((s) => colorOf.get(s.store.code) ?? 'var(--text-muted)'),
-    [data, colorOf],
+    () => data.series.map((s) => keys.get(s.listingId)?.color ?? 'var(--text-muted)'),
+    [data, keys],
+  );
+  const labels = useMemo(
+    () => data.series.map((s) => keys.get(s.listingId)?.label ?? s.store.name),
+    [data, keys],
   );
   if (withData.length === 0) return <p className={styles.note}>No prices recorded yet.</p>;
 
@@ -157,7 +158,7 @@ function HistoryView({
           .
         </p>
       )}
-      <PriceChart data={data} colors={colors} />
+      <PriceChart data={data} colors={colors} labels={labels} />
       <details className={styles.table}>
         <summary>Show as table</summary>
         <table>
@@ -173,7 +174,7 @@ function HistoryView({
             {rows.map(({ l, s, prev }) => (
               <tr key={`${l.listingId}-${s.scrapedAt}`}>
                 <td>{formatDateTime(s.scrapedAt)}</td>
-                <td>{l.store.name}</td>
+                <td>{keys.get(l.listingId)?.label ?? l.store.name}</td>
                 <td className={styles.num}>
                   {formatPrice(s.price)}
                   {prev && prev.price !== s.price && (

@@ -10,6 +10,8 @@ interface Props {
   data: StepData;
   /** CSS colour (may be a var()) per series, same order as data.series. */
   colors: string[];
+  /** Legend label per series, same order as data.series. */
+  labels: string[];
   height?: number;
 }
 
@@ -18,12 +20,20 @@ function resolveColor(el: Element, color: string): string {
   return m ? getComputedStyle(el).getPropertyValue(m[1]!).trim() : color;
 }
 
+function focusStyle(i: number, focused: number | null) {
+  return { width: focused === i ? 3 : 2, alpha: focused == null || focused === i ? 1 : 0.2 };
+}
+
 /** Stepped shelf-price lines, one per store, with a readout that follows the cursor. */
-export function PriceChart({ data, colors, height = 240 }: Props) {
+export function PriceChart({ data, colors, labels, height = 240 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<uPlot | null>(null);
   const scheme = useColorScheme();
-  const [cursor, setCursor] = useState<number | null>(null);
+  // The cursor's x (unix seconds), not an index: an index would point elsewhere after a refetch.
+  const [cursorX, setCursorX] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
+  // Read when the chart is (re)built, so a rebuild keeps the highlight without depending on it.
+  const focusedRef = useRef<number | null>(null);
 
   const aligned = useMemo<uPlot.AlignedData>(
     () => [data.xs, ...data.series.map((s) => s.values)],
@@ -69,33 +79,47 @@ export function PriceChart({ data, colors, height = 240 }: Props) {
         ],
         series: [
           {},
-          ...data.series.map((s, i) => ({
-            label: s.store.name,
+          ...data.series.map((_, i) => ({
+            label: labels[i],
             stroke: resolveColor(el, colors[i]!),
-            width: focused === i ? 3 : 2,
-            alpha: focused == null || focused === i ? 1 : 0.2,
+            ...focusStyle(i, focusedRef.current),
             paths: stepped,
             spanGaps: false,
             points: { show: (u: uPlot, si: number) => u.data[si]!.length < 40, size: 6 },
           })),
         ],
         hooks: {
-          setCursor: [(u) => setCursor(u.cursor.idx ?? null)],
+          setCursor: [
+            (u) => setCursorX(u.cursor.idx != null ? (u.data[0][u.cursor.idx] ?? null) : null),
+          ],
         },
       },
       aligned,
       el,
     );
 
+    chartRef.current = chart;
     const resize = new ResizeObserver(() => chart.setSize({ width: el.clientWidth, height }));
     resize.observe(el);
     return () => {
       resize.disconnect();
       chart.destroy();
+      chartRef.current = null;
     };
-  }, [aligned, colors, data.series, height, scheme, focused]);
+  }, [aligned, colors, labels, data.series, height, scheme]);
 
-  const idx = cursor ?? data.xs.length - 1;
+  // Highlighting a store restyles the existing chart instead of rebuilding it.
+  useEffect(() => {
+    focusedRef.current = focused;
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.series.slice(1).forEach((s, i) => Object.assign(s, focusStyle(i, focused)));
+    chart.redraw(true, false);
+  }, [focused]);
+
+  // A cursor x that is no longer in the data (after a refetch) falls back to "Now".
+  const cursorIdx = cursorX == null ? -1 : data.xs.indexOf(cursorX);
+  const idx = cursorIdx >= 0 ? cursorIdx : data.xs.length - 1;
   const at = data.xs[idx];
 
   return (
@@ -103,7 +127,7 @@ export function PriceChart({ data, colors, height = 240 }: Props) {
       <div ref={ref} className={styles.plot} aria-hidden="true" />
       <figcaption className={styles.readout}>
         <span className={styles.when}>
-          {cursor != null && at != null ? formatDateTime(new Date(at * 1000).toISOString()) : 'Now'}
+          {cursorIdx >= 0 && at != null ? formatDateTime(new Date(at * 1000).toISOString()) : 'Now'}
         </span>
         <ul className={styles.legend}>
           {data.series.map((s, i) => {
@@ -118,7 +142,7 @@ export function PriceChart({ data, colors, height = 240 }: Props) {
                 >
                   <span className={styles.key} style={{ background: colors[i] }} />
                   <strong>{value != null ? formatPrice(value) : '–'}</strong>
-                  <span className={styles.label}>{s.store.name}</span>
+                  <span className={styles.label}>{labels[i]}</span>
                 </button>
               </li>
             );

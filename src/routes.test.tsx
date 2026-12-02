@@ -1,6 +1,10 @@
-import { screen } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { RouterProvider, createMemoryRouter, type RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { createQueryClient } from './queryClient';
+import { routes } from './routes';
 import { mockApi } from './test/api';
 import { renderAt } from './test/render';
 
@@ -37,4 +41,37 @@ describe('app shell', () => {
     renderAt('/nope');
     expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
   });
+
+  it('keeps the shell and offers a reload when a lazy page fails to load', async () => {
+    renderWithProductLazy(() =>
+      Promise.reject(new TypeError('Failed to fetch dynamically imported module: /ProductPage.js')),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'This page couldn’t load' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  });
+
+  it('keeps the nav visible while a deep-linked lazy page loads', async () => {
+    renderWithProductLazy(() => new Promise(() => {}));
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+  });
 });
+
+/** The real route tree, with the product route's code loading replaced. */
+function renderWithProductLazy(lazy: () => Promise<never>) {
+  const swap = (rs: RouteObject[]): RouteObject[] =>
+    rs.map((r) =>
+      r.path === 'product/:id'
+        ? ({ ...r, lazy } as RouteObject)
+        : ({ ...r, children: r.children && swap(r.children) } as RouteObject),
+    );
+  const router = createMemoryRouter(swap(routes), { initialEntries: ['/product/42'] });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}

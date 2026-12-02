@@ -57,4 +57,13 @@ describe('hasNoChanges', () => {
       ]),
     ).toBe(false);
   });
+
+  it('ignores snapshots where only stock changed', () => {
+    const stockFlip = listing(rimi, [
+      ['01', 50],
+      ['02', 50],
+    ]);
+    stockFlip.snapshots[1]!.inStock = !stockFlip.snapshots[0]!.inStock;
+    expect(hasNoChanges([stockFlip])).toBe(true);
+  });
 });
