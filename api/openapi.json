@@ -403,6 +403,247 @@
           }
         }
       }
+    },
+    "/api/me/watchlist": {
+      "get": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "The signed-in user's followed bottles, newest first",
+        "description": "To show whether a product page's product is followed, look for an item with that productId (or a listingId of one of its listings).",
+        "operationId": "GetWatchlist",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WatchlistItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Follow a product or one store's listing",
+        "description": "Idempotent: following something already followed returns the existing item with 200 (and sets targetPrice if one is given) instead of 201. At most 500 items per user.",
+        "operationId": "FollowItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/watchlist/{id}": {
+      "patch": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Change an item's target price",
+        "operationId": "UpdateWatchlistItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWatchlistItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Watchlist"
+        ],
+        "summary": "Stop following",
+        "description": "Send Content-Type: application/json like every call that changes data (no body needed).",
+        "operationId": "UnfollowItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -490,6 +731,33 @@
           "stockChange",
           "gone"
         ]
+      },
+      "FollowRequest": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "listingId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targetPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Optional alert price in EUR, more than 0, at most 2 decimals.",
+            "format": "double"
+          }
+        }
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1016,6 +1284,134 @@
             "type": "string"
           }
         }
+      },
+      "UpdateWatchlistItemRequest": {
+        "required": [
+          "targetPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "targetPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "New alert price in EUR; null removes the target. Must always be sent, so leaving it out can't clear a target by accident.",
+            "format": "double"
+          }
+        }
+      },
+      "WatchedListing": {
+        "required": [
+          "id",
+          "store",
+          "url",
+          "rawName",
+          "price",
+          "inStock",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "url": {
+            "type": "string",
+            "description": "The listing's page in the store."
+          },
+          "rawName": {
+            "type": "string",
+            "description": "The name the store uses."
+          },
+          "price": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Current shelf price; null if never priced.",
+            "format": "double"
+          },
+          "inStock": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False when the store no longer lists it."
+          }
+        }
+      },
+      "WatchlistItemDto": {
+        "required": [
+          "id",
+          "productId",
+          "listingId",
+          "targetPrice",
+          "createdAt",
+          "product",
+          "listing"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The followed product; null when a single listing is followed.",
+            "format": "int32"
+          },
+          "listingId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The followed listing; null when a whole product is followed.",
+            "format": "int32"
+          },
+          "targetPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Alert when the shelf price is at or below this; null for no target.",
+            "format": "double"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "product": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The product (for a followed listing: the product it belongs to), as in search results. Null only for a listing not matched to a product yet.",
+                "$ref": "#/components/schemas/ProductSummary"
+              }
+            ]
+          },
+          "listing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The followed listing with its current shelf price; null when a whole product is followed.",
+                "$ref": "#/components/schemas/WatchedListing"
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -1034,6 +1430,9 @@
     },
     {
       "name": "Me"
+    },
+    {
+      "name": "Watchlist"
     }
   ]
 }

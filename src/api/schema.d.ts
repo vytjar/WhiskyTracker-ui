@@ -147,6 +147,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in user's followed bottles, newest first
+         * @description To show whether a product page's product is followed, look for an item with that productId (or a listingId of one of its listings).
+         */
+        get: operations["GetWatchlist"];
+        put?: never;
+        /**
+         * Follow a product or one store's listing
+         * @description Idempotent: following something already followed returns the existing item with 200 (and sets targetPrice if one is given) instead of 201. At most 500 items per user.
+         */
+        post: operations["FollowItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/watchlist/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop following
+         * @description Send Content-Type: application/json like every call that changes data (no body needed).
+         */
+        delete: operations["UnfollowItem"];
+        options?: never;
+        head?: never;
+        /** Change an item's target price */
+        patch: operations["UpdateWatchlistItem"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -177,6 +222,17 @@ export interface components {
         };
         /** @enum {unknown} */
         ChangeKind: "new" | "priceChange" | "stockChange" | "gone";
+        FollowRequest: {
+            /** Format: int32 */
+            productId?: null | number;
+            /** Format: int32 */
+            listingId?: null | number;
+            /**
+             * Format: double
+             * @description Optional alert price in EUR, more than 0, at most 2 decimals.
+             */
+            targetPrice?: null | number;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -341,6 +397,53 @@ export interface components {
         StoreRef: {
             code: string;
             name: string;
+        };
+        UpdateWatchlistItemRequest: {
+            /**
+             * Format: double
+             * @description New alert price in EUR; null removes the target. Must always be sent, so leaving it out can't clear a target by accident.
+             */
+            targetPrice: null | number;
+        };
+        WatchedListing: {
+            /** Format: int32 */
+            id: number;
+            store: components["schemas"]["StoreRef"];
+            /** @description The listing's page in the store. */
+            url: string;
+            /** @description The name the store uses. */
+            rawName: string;
+            /**
+             * Format: double
+             * @description Current shelf price; null if never priced.
+             */
+            price: null | number;
+            inStock: boolean;
+            /** @description False when the store no longer lists it. */
+            isActive: boolean;
+        };
+        WatchlistItemDto: {
+            /** Format: int32 */
+            id: number;
+            /**
+             * Format: int32
+             * @description The followed product; null when a single listing is followed.
+             */
+            productId: null | number;
+            /**
+             * Format: int32
+             * @description The followed listing; null when a whole product is followed.
+             */
+            listingId: null | number;
+            /**
+             * Format: double
+             * @description Alert when the shelf price is at or below this; null for no target.
+             */
+            targetPrice: null | number;
+            /** Format: date-time */
+            createdAt: string;
+            product: null | components["schemas"]["ProductSummary"];
+            listing: null | components["schemas"]["WatchedListing"];
         };
     };
     responses: never;
@@ -609,6 +712,204 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWatchlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FollowItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemDto"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnfollowItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateWatchlistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWatchlistItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
