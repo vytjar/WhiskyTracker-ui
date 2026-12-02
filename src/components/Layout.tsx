@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
+import { AccountMenu, SignInError } from './Account';
 import { Icon, type IconName } from './Icon';
 import styles from './Layout.module.css';
 
@@ -19,6 +20,10 @@ export function Layout() {
         </NavLink>
       </header>
 
+      <div className={styles.account}>
+        <AccountMenu />
+      </div>
+
       <nav className={styles.nav} aria-label="Main">
         {tabs.map((tab) => (
           <NavLink
@@ -34,6 +39,7 @@ export function Layout() {
       </nav>
 
       <main className={styles.main}>
+        <SignInError />
         <Outlet />
       </main>
     </div>
