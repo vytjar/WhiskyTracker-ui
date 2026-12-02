@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { errorStatus } from './api/errors';
 
 /** Retry once, but not client errors: a 400 or 404 won't change on a second try. */
-function retryOnce(failureCount: number, error: unknown): boolean {
+export function retryOnce(failureCount: number, error: unknown): boolean {
   const status = errorStatus(error);
   if (status != null && status >= 400 && status < 500) return false;
   return failureCount < 1;

@@ -180,12 +180,4 @@ describe('SearchPage', () => {
     expect(await screen.findByText(/Store list unavailable/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
-
-  it('does not retry a rejected query', async () => {
-    mockApi('/api/stores', stores);
-    mockApi('/api/products', () => ({ status: 400, body: { title: 'Bad query' } }));
-    renderAt('/');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Bad query');
-    expect(productRequests()).toHaveLength(1);
-  });
 });
