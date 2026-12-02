@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client';
@@ -124,5 +124,30 @@ describe('ProductPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Product not found' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Search for it' })).toHaveAttribute('href', '/');
+  });
+
+  it('treats a 404 without a status in its body as not found', async () => {
+    mockApi('/api/stores', []);
+    mockApi('/api/products/999', () => ({ status: 404, body: { title: 'Not Found' } }));
+    renderAt('/product/999');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Product not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the loaded product and history when a background refetch fails', async () => {
+    let fail = false;
+    mockApi('/api/stores', []);
+    mockApi('/api/products/680', () => (fail ? { status: 502 } : { body: product }));
+    mockApi('/api/products/680/history', () => (fail ? { status: 502 } : { body: history }));
+    const { client } = renderAt('/product/680');
+    await screen.findByRole('heading', { level: 1, name: 'Lagavulin 16 YO' });
+    await screen.findByTestId('chart');
+
+    fail = true;
+    await act(() => client.refetchQueries());
+    expect(await screen.findAllByText(/Couldn't refresh/)).toHaveLength(2);
+    expect(screen.getByRole('heading', { level: 1, name: 'Lagavulin 16 YO' })).toBeInTheDocument();
+    expect(screen.getByTestId('chart')).toBeInTheDocument();
   });
 });

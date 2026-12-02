@@ -4,7 +4,7 @@ import { api, type Schemas } from '../api/client';
 import { isNotFound } from '../api/errors';
 import { PriceChart } from '../components/PriceChart';
 import { ProductImage } from '../components/ProductImage';
-import { ErrorMessage, Loading } from '../components/QueryStatus';
+import { ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
 import { formatAttributes, formatDate, formatDateTime, formatPrice } from '../format';
 import { hasNoChanges, toStepData } from '../history';
 import { storeColors } from '../storeColors';
@@ -45,7 +45,8 @@ export function ProductPage() {
     );
   }
   if (product.isPending) return <Loading />;
-  if (product.isError) {
+  // The full error only when there is nothing to show; a failed background refetch keeps the page.
+  if (!product.data) {
     return <ErrorMessage error={product.error} onRetry={() => product.refetch()} />;
   }
 
@@ -55,6 +56,7 @@ export function ProductPage() {
 
   return (
     <article className={styles.page}>
+      {product.isError && <InlineError error={product.error} onRetry={() => product.refetch()} />}
       <header className={styles.header}>
         <ProductImage src={p.imageUrl} size={96} />
         <div>
@@ -112,10 +114,15 @@ export function ProductPage() {
         <h2 id="history">Price history</h2>
         {history.isPending ? (
           <Loading />
-        ) : history.isError ? (
+        ) : !history.data ? (
           <ErrorMessage error={history.error} onRetry={() => history.refetch()} />
         ) : (
-          <HistoryView listings={history.data.listings} colorOf={colors} />
+          <>
+            {history.isError && (
+              <InlineError error={history.error} onRetry={() => history.refetch()} />
+            )}
+            <HistoryView listings={history.data.listings} colorOf={colors} />
+          </>
         )}
       </section>
     </article>
