@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../api/client';
@@ -132,5 +132,60 @@ describe('SearchPage', () => {
     mockApi('/api/products', page([]));
     renderAt('/?store=gone');
     expect(await screen.findByRole('combobox', { name: 'Store' })).toHaveDisplayValue('gone');
+  });
+
+  it('keeps loaded results when a background refetch fails', async () => {
+    let fail = false;
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', () => (fail ? { status: 502 } : { body: page([lagavulin]) }));
+    const { client } = renderAt('/');
+    await screen.findByRole('link', { name: /Lagavulin 16/ });
+
+    fail = true;
+    await act(() => client.refetchQueries());
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't refresh");
+    expect(screen.getByRole('link', { name: /Lagavulin 16/ })).toBeInTheDocument();
+
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('blames the filters, not the catalogue, when a filtered search is empty', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', page([]));
+    renderAt('/?store=rimi&inStock=1');
+    expect(await screen.findByText('No products match these filters.')).toBeInTheDocument();
+  });
+
+  it('adds paging to history, so Back returns to the previous page', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', (url) => ({
+      body: { ...page([lagavulin], 60), page: Number(url.searchParams.get('page')) },
+    }));
+    const { router } = renderAt('/');
+    await screen.findByRole('link', { name: /Lagavulin 16/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?page=3'));
+    await act(() => router.navigate(-1));
+    expect(router.state.location.search).toBe('?page=2');
+  });
+
+  it('says when the store list could not be loaded', async () => {
+    mockApi('/api/stores', () => ({ status: 503 }));
+    mockApi('/api/products', page([lagavulin]));
+    renderAt('/');
+    expect(await screen.findByText(/Store list unavailable/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('does not retry a rejected query', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', () => ({ status: 400, body: { title: 'Bad query' } }));
+    renderAt('/');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bad query');
+    expect(productRequests()).toHaveLength(1);
   });
 });

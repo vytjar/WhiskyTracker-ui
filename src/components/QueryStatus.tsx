@@ -23,6 +23,18 @@ export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () 
   );
 }
 
+/** A failed refresh while older data is still on screen: say so without hiding the data. */
+export function InlineError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <p className={styles.inline} role="alert">
+      Couldn't refresh: {errorMessage(error)}{' '}
+      <button type="button" className="link-button" onClick={onRetry}>
+        Try again
+      </button>
+    </p>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className={`${styles.status} ${styles.empty}`}>{children}</div>;
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import { Pager } from '../components/Pager';
 import { ProductCard } from '../components/ProductCard';
-import { Empty, ErrorMessage, Loading } from '../components/QueryStatus';
+import { Empty, ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
 import { useDebounced } from '../useDebounced';
 import styles from './SearchPage.module.css';
 
@@ -35,7 +35,11 @@ export function SearchPage() {
     if (q !== debounced) setText(q);
   }
 
-  function update(changes: Record<string, string | null>) {
+  /**
+   * Typing replaces the history entry (one per keystroke would be noise); paging and filters push,
+   * so Back walks through them.
+   */
+  function update(changes: Record<string, string | null>, { push = false } = {}) {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -45,7 +49,7 @@ export function SearchPage() {
         }
         return next;
       },
-      { replace: true },
+      { replace: !push },
     );
   }
 
@@ -91,7 +95,8 @@ export function SearchPage() {
           <select
             aria-label="Store"
             value={store}
-            onChange={(e) => update({ store: e.target.value || null, page: null })}
+            onChange={(e) => update({ store: e.target.value || null, page: null }, { push: true })}
+            aria-describedby={stores.isError ? 'stores-error' : undefined}
           >
             <option value="">All stores</option>
             {/* Keep an unknown or not-yet-loaded ?store= visible rather than showing "All stores". */}
@@ -108,16 +113,27 @@ export function SearchPage() {
             <input
               type="checkbox"
               checked={inStock}
-              onChange={(e) => update({ inStock: e.target.checked ? '1' : null, page: null })}
+              onChange={(e) =>
+                update({ inStock: e.target.checked ? '1' : null, page: null }, { push: true })
+              }
             />
             In stock only
           </label>
+          {stores.isError && (
+            <p id="stores-error" className={styles.hint}>
+              Store list unavailable.{' '}
+              <button type="button" className="link-button" onClick={() => stores.refetch()}>
+                Retry
+              </button>
+            </p>
+          )}
         </div>
       </form>
 
       {results.isPending ? (
         <Loading />
-      ) : results.isError ? (
+      ) : !results.data ? (
+        // Only when there is nothing to show: a failed background refetch keeps the loaded list.
         <ErrorMessage error={results.error} onRetry={() => results.refetch()} />
       ) : results.data.items.length === 0 && results.data.total > 0 ? (
         <Empty>
@@ -127,9 +143,18 @@ export function SearchPage() {
           </button>
         </Empty>
       ) : results.data.items.length === 0 ? (
-        <Empty>{q ? `Nothing found for “${q}”.` : 'No products yet.'}</Empty>
+        <Empty>
+          {q
+            ? `Nothing found for “${q}”.`
+            : store || inStock
+              ? 'No products match these filters.'
+              : 'No products yet.'}
+        </Empty>
       ) : (
         <>
+          {results.isError && (
+            <InlineError error={results.error} onRetry={() => results.refetch()} />
+          )}
           <p className={styles.count} aria-live="polite">
             {results.data.total === 1 ? '1 product' : `${results.data.total} products`}
           </p>
@@ -145,7 +170,7 @@ export function SearchPage() {
             pageSize={results.data.pageSize}
             total={results.data.total}
             onPage={(p) => {
-              update({ page: p > 1 ? String(p) : null });
+              update({ page: p > 1 ? String(p) : null }, { push: true });
               window.scrollTo({ top: 0 });
             }}
           />

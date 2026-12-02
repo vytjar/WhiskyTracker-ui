@@ -1,5 +1,6 @@
 const priceFormat = new Intl.NumberFormat('lt-LT', { style: 'currency', currency: 'EUR' });
 const litreFormat = new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 2 });
+const abvFormat = new Intl.NumberFormat('lt-LT', { maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short' });
 const dateTimeFormat = new Intl.DateTimeFormat('lt-LT', { dateStyle: 'short', timeStyle: 'short' });
 const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -27,7 +28,8 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 export function formatRelative(iso: string, now: number = Date.now()): string {
   const diff = new Date(iso).getTime() - now;
   for (const [unit, ms] of units) {
-    if (Math.abs(diff) >= ms) return relativeFormat.format(Math.round(diff / ms), unit);
+    // Truncate, so 59m40s is "59 minutes ago" rather than "60 minutes ago".
+    if (Math.abs(diff) >= ms) return relativeFormat.format(Math.trunc(diff / ms), unit);
   }
   return 'just now';
 }
@@ -44,6 +46,6 @@ export function formatAttributes(p: {
     parts.push(
       p.volumeMl >= 1000 ? `${litreFormat.format(p.volumeMl / 1000)} l` : `${p.volumeMl} ml`,
     );
-  if (p.abv != null) parts.push(`${p.abv}%`);
+  if (p.abv != null) parts.push(`${abvFormat.format(p.abv)}%`);
   return parts.join(' · ');
 }

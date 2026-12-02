@@ -43,3 +43,9 @@
 .list[aria-busy='true'] {
   opacity: 0.6;
 }
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
