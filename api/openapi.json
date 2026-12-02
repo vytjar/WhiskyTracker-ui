@@ -67,6 +67,8 @@
             "name": "page",
             "in": "query",
             "schema": {
+              "maximum": 10000,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 1
@@ -76,6 +78,8 @@
             "name": "pageSize",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -255,6 +259,8 @@
             "name": "page",
             "in": "query",
             "schema": {
+              "maximum": 10000,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 1
@@ -264,6 +270,8 @@
             "name": "pageSize",
             "in": "query",
             "schema": {
+              "maximum": 100,
+              "minimum": 1,
               "type": "integer",
               "format": "int32",
               "default": 20
@@ -287,6 +295,108 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start Google sign-in",
+        "description": "Navigate the browser here (it is not a fetch call). It redirects to Google and, after sign-in, back to returnUrl with the session cookie set. If sign-in fails or is cancelled, it redirects to /?signInError=1.",
+        "operationId": "Login",
+        "parameters": [
+          {
+            "name": "returnUrl",
+            "in": "query",
+            "description": "Same-origin path to return to after sign-in, e.g. /products/12. Defaults to /.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Found"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out",
+        "description": "Ends the session; succeeds whether or not anyone was signed in. Send Content-Type: application/json (the body can be {}).",
+        "operationId": "Logout",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "The signed-in user",
+        "description": "401 when not signed in; the UI uses this to choose between 'Sign in' and the user menu.",
+        "operationId": "GetMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -514,6 +624,33 @@
             "items": {
               "$ref": "#/components/schemas/SnapshotDto"
             }
+          }
+        }
+      },
+      "MeDto": {
+        "required": [
+          "displayName",
+          "email",
+          "avatarUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Google account's email, if it shared one."
+          },
+          "avatarUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Profile picture URL from Google, if any."
           }
         }
       },
@@ -891,6 +1028,12 @@
     },
     {
       "name": "Changes"
+    },
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Me"
     }
   ]
 }
