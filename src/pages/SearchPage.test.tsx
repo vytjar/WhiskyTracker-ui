@@ -127,6 +127,14 @@ describe('SearchPage', () => {
     expect(productRequests()).toHaveLength(1);
   });
 
+  it('treats a page past the API limit of 10,000 as page 1', async () => {
+    mockApi('/api/stores', stores);
+    mockApi('/api/products', page([]));
+    renderAt('/?page=10001');
+    await screen.findByText('No products yet.');
+    expect(productRequests()[0]?.searchParams.get('page')).toBe('1');
+  });
+
   it('keeps an unknown store filter visible in the select', async () => {
     mockApi('/api/stores', stores);
     mockApi('/api/products', page([]));
