@@ -114,10 +114,13 @@ export function PriceChart({ data, colors, labels, height = 240 }: Props) {
     const chart = chartRef.current;
     if (!chart) return;
     chart.series.slice(1).forEach((s, i) => Object.assign(s, focusStyle(i, focused)));
-    chart.redraw(true, false);
+    // Restyle only: redraw(true) would re-apply the x range, which is still unset right after
+    // the chart is created, and pin the scale to null (no lines drawn).
+    chart.redraw(false);
   }, [focused]);
 
-  // A cursor x that is no longer in the data (after a refetch) falls back to "Now".
+  // After a refetch the rebuilt chart starts without a cursor, so the readout shows "Now"; an x
+  // that is no longer in the data also falls back to "Now", never to another point's values.
   const cursorIdx = cursorX == null ? -1 : data.xs.indexOf(cursorX);
   const idx = cursorIdx >= 0 ? cursorIdx : data.xs.length - 1;
   const at = data.xs[idx];
