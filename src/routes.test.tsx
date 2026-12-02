@@ -22,11 +22,12 @@ describe('app shell', () => {
   it('switches pages from the nav', async () => {
     mockApi('/api/products', empty);
     mockApi('/api/stores', []);
+    mockApi('/api/me', () => ({ status: 401, body: { status: 401, title: 'Unauthorized' } }));
     renderAt('/');
     await userEvent.click(screen.getByRole('link', { name: 'Changes' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Recent changes' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Watchlist' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Watchlist' })).toBeInTheDocument();
   });
 
   it('routes /product/:id to the product page', async () => {

@@ -25,12 +25,29 @@ const problemErrors: Middleware = {
   },
 };
 
+/**
+ * Every request that changes data says it's JSON, body or not. The API requires it on writes
+ * (415 otherwise) as its CSRF guard: a cross-site form can't send this header.
+ */
+const jsonWrites: Middleware = {
+  onRequest({ request }) {
+    if (
+      request.method !== 'GET' &&
+      request.method !== 'HEAD' &&
+      !request.headers.has('Content-Type')
+    ) {
+      request.headers.set('Content-Type', 'application/json');
+    }
+    return request;
+  },
+};
+
 /** Typed fetch client. Same origin: the API's session cookie goes along automatically. */
 export const fetchClient = createFetchClient<paths>({
   baseUrl: globalThis.location?.origin ?? '',
   credentials: 'same-origin',
 });
-fetchClient.use(problemErrors);
+fetchClient.use(jsonWrites, problemErrors);
 
 /** TanStack Query hooks generated from the contract: `api.useQuery('get', '/api/...', init)`. */
 export const api = createQueryClient(fetchClient);
