@@ -1,0 +1,186 @@
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.top h1 {
+  margin-right: auto;
+}
+
+/* All / Unread: chips, as on Recent changes. */
+.views {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.view {
+  position: relative;
+}
+
+.view input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.view span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.view input:checked + span {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.view input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stale {
+  opacity: 0.5;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'what value'
+    'actions actions'
+    'error error';
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3) 0 var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+/* Unread: a dot in the left margin and a bolder name. */
+.unread::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: calc(var(--space-2) + 0.55em);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.what {
+  grid-area: what;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  line-height: 1.3;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.name:hover {
+  text-decoration: underline;
+}
+
+.unread .name {
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.value {
+  grid-area: value;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 0.85rem;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.value strong {
+  font-size: 1rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.hit {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.out {
+  color: var(--warning);
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  font-size: 0.85rem;
+}
+
+.actions > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.actions :global(.link-button) {
+  color: var(--text-muted);
+}
+
+.error {
+  grid-area: error;
+  margin: 0 0 var(--space-2);
+  font-size: 0.9rem;
+  color: var(--warning);
+}

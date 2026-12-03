@@ -78,6 +78,30 @@
   color: var(--accent);
 }
 
+.icon {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Unread alerts: a count on the bell. */
+.badge {
+  position: absolute;
+  top: -4px;
+  left: 14px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 /* Wide screens: nav moves into the header row as text links. */
 @media (min-width: 768px) {
   .shell {

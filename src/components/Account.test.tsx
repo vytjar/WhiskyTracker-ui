@@ -83,8 +83,10 @@ describe('sign-in', () => {
 
   it('shows the signed-in page once signed in', async () => {
     mockApi('/api/me', me);
+    mockApi('/api/me/notifications', { items: [], page: 1, pageSize: 20, total: 0 });
+    mockApi('/api/me/notifications/unread-count', { count: 0 });
     renderAt('/notifications');
-    expect(await screen.findByText('Price changes on the bottles you follow.')).toBeInTheDocument();
+    expect(await screen.findByText('No alerts yet.')).toBeInTheDocument();
     expect(screen.queryByText(/Sign in with Google to get alerts/)).toBeNull();
   });
 

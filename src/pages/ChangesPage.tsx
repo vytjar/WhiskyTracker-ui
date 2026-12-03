@@ -3,7 +3,9 @@ import { Link, useSearchParams } from 'react-router';
 import { api, fetchClient, type Schemas } from '../api/client';
 import { Pager } from '../components/Pager';
 import { Empty, ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
-import { formatDate, formatPrice, formatTime, formatVolume } from '../format';
+import { PriceStep } from '../components/PriceStep';
+import { byDay, dayLabel } from '../days';
+import { formatPrice, formatTime, formatVolume } from '../format';
 import { parsePage } from '../paging';
 import styles from './ChangesPage.module.css';
 
@@ -241,31 +243,15 @@ function ChangeRow({ change: c }: { change: Change }) {
   );
 }
 
-/**
- * What changed, stated as shelf prices only: the previous and the current price side by side,
- * never a reduction amount, percentage or strikethrough (alcohol discounts can't be advertised).
- */
+/** What changed, stated as shelf prices only (see PriceStep). */
 function ChangeValue({ change: c }: { change: Change }) {
   const price = c.price != null ? formatPrice(c.price) : null;
   switch (c.kind) {
-    case 'priceChange': {
+    case 'priceChange':
       if (c.previousPrice == null || c.price == null) {
         return <span className={styles.value}>{price && <strong>{price}</strong>}</span>;
       }
-      const up = c.price > c.previousPrice;
-      const previous = formatPrice(c.previousPrice);
-      return (
-        <span
-          className={styles.value}
-          role="img"
-          aria-label={`Price went ${up ? 'up' : 'down'} from ${previous} to ${price}`}
-        >
-          <span className={styles.previous}>{previous}</span>
-          <Step up={up} />
-          <strong>{price}</strong>
-        </span>
-      );
-    }
+      return <PriceStep previous={c.previousPrice} price={c.price} className={styles.value} />;
     case 'stockChange':
       return (
         <span className={styles.value}>
@@ -293,36 +279,4 @@ function ChangeValue({ change: c }: { change: Change }) {
         </span>
       );
   }
-}
-
-/** A small step, the same shape as the price-history chart's lines. */
-function Step({ up }: { up: boolean }) {
-  return (
-    <svg className={styles.step} width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
-      <path d={up ? 'M1 10h7V2h9' : 'M1 2h7v8h9'} />
-    </svg>
-  );
-}
-
-/** Groups changes (already newest first) by local calendar day: [YYYY-MM-DD, changes][]. */
-function byDay(items: Change[]): [string, Change[]][] {
-  const groups = new Map<string, Change[]>();
-  for (const c of items) {
-    const key = localDay(new Date(c.at));
-    groups.set(key, [...(groups.get(key) ?? []), c]);
-  }
-  return [...groups];
-}
-
-function localDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function dayLabel(day: string): string {
-  const today = new Date();
-  if (day === localDay(today)) return 'Today';
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (day === localDay(yesterday)) return 'Yesterday';
-  return formatDate(`${day}T12:00:00`);
 }

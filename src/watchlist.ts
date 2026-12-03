@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { fetchClient, type Schemas } from './api/client';
 import { errorStatus } from './api/errors';
-import { meQueryKey, useMe } from './auth';
+import { recheckSessionOn401, useMe } from './auth';
 
 export type WatchlistItem = Schemas['WatchlistItemDto'];
 
@@ -17,9 +17,7 @@ export function useWatchlist() {
       try {
         return (await fetchClient.GET('/api/me/watchlist')).data!;
       } catch (error) {
-        // The session ended while /api/me was still cached: re-check it, so the page offers
-        // "Sign in" instead of a load error that retrying can't fix.
-        if (errorStatus(error) === 401) void client.invalidateQueries({ queryKey: meQueryKey });
+        recheckSessionOn401(client, error);
         throw error;
       }
     },
@@ -91,9 +89,7 @@ async function remove(client: QueryClient, id: number) {
 
 /** A 401 on a write means the session ended: let the header and pages show "Sign in" again. */
 function onWriteError(client: QueryClient) {
-  return (error: unknown) => {
-    if (errorStatus(error) === 401) void client.invalidateQueries({ queryKey: meQueryKey });
-  };
+  return (error: unknown) => recheckSessionOn401(client, error);
 }
 
 /** Follow a product. Idempotent on the API side: following again returns the existing item. */
