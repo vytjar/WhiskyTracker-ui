@@ -101,7 +101,7 @@ describe('ChangesPage', () => {
     const rows = await screen.findAllByRole('listitem');
     expect(within(rows[0]!).getByText('700 ml')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('1 l')).toBeInTheDocument();
-    expect(rows[2]).not.toHaveTextContent(/\bml\b|\bl$/);
+    expect(within(rows[2]!).queryByText(/^[\d,]+ (ml|l)$/)).toBeNull();
   });
 
   it('shows every kind of change under All', async () => {

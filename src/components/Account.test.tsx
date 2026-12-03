@@ -104,11 +104,15 @@ describe('sign-in unavailable', () => {
     const { router } = renderAt('/watchlist?signInError=unavailable');
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent('Sign-in isn’t available right now.');
-    // Another try would end the same way.
+    // Another try would end the same way: no retry in the banner, the header or the page.
     expect(within(banner).queryByRole('link')).toBeNull();
+    expect(await screen.findByText(/Sign in with Google to follow bottles/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Sign in/ })).toBeNull();
     await userEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
     expect(router.state.location.pathname).toBe('/watchlist');
+    // Dismissed: sign-in is offered again (the server may have been set up since).
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('ignores signInError values it doesn’t know', async () => {

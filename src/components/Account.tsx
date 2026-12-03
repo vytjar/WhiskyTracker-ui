@@ -13,6 +13,12 @@ function useReturnPath(): string {
   return rest ? `${pathname}?${rest}` : pathname;
 }
 
+/** The server has no Google sign-in set up (the API said so with `signInError=unavailable`). */
+function useSignInUnavailable(): boolean {
+  const [params] = useSearchParams();
+  return params.get('signInError') === 'unavailable';
+}
+
 export function SignInLink({
   className,
   label = 'Sign in with Google',
@@ -20,9 +26,12 @@ export function SignInLink({
   className?: string;
   label?: string;
 }) {
+  const returnPath = useReturnPath();
+  // While the banner says sign-in is unavailable, don't offer a try that ends the same way.
+  if (useSignInUnavailable()) return null;
   // A plain link on purpose: sign-in leaves the app for Google and comes back.
   return (
-    <a className={className} href={signInHref(useReturnPath())}>
+    <a className={className} href={signInHref(returnPath)}>
       {label}
     </a>
   );
@@ -121,9 +130,10 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
 }
 
 /**
- * Shown after sign-in didn't work. The API adds `signInError` to the page it sends the browser
- * back to: `1` when Google sign-in failed or was cancelled (worth another try), `unavailable` when
- * the server has no Google sign-in set up (another try ends the same way, so no button for it).
+ * Shown after sign-in didn't work. Google sign-in failed or was cancelled: the API redirects to
+ * `/?signInError=1`, and another try may work. The server has no Google sign-in set up: the API
+ * goes back to the returnUrl page with `signInError=unavailable`, and another try would end the
+ * same way, so neither this banner nor any other "Sign in" link offers one.
  */
 export function SignInError() {
   const [params, setParams] = useSearchParams();
