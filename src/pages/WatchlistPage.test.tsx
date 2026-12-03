@@ -3,13 +3,24 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi } from '../test/api';
 import { renderAt } from '../test/render';
-import { mockWatchlist, summary, watchItem } from '../test/watchlist';
+import { me, mockWatchlist, summary, watchItem } from '../test/watchlist';
 
 const signedOut = () => ({ status: 401, body: { status: 401, title: 'Unauthorized' } });
 
 describe('WatchlistPage', () => {
   it('asks to sign in when signed out', async () => {
     mockApi('/api/me', signedOut);
+    renderAt('/watchlist');
+    expect(await screen.findByText(/Sign in with Google to follow bottles/)).toBeInTheDocument();
+  });
+
+  it('offers sign-in again when the session has expired', async () => {
+    let signedIn = true;
+    mockApi('/api/me', () => (signedIn ? { body: me } : signedOut()));
+    mockApi('/api/me/watchlist', () => {
+      signedIn = false;
+      return signedOut();
+    });
     renderAt('/watchlist');
     expect(await screen.findByText(/Sign in with Google to follow bottles/)).toBeInTheDocument();
   });

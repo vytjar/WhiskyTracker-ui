@@ -1,12 +1,16 @@
 import { errorMessage } from '../api/errors';
 import { useMe } from '../auth';
-import { productItem, useFollow, useUnfollow, useWatchlist } from '../watchlist';
+import { itemsFor, useFollow, useUnfollow, useWatchlist } from '../watchlist';
 import { SignInLink } from './Account';
 import { TargetPrice } from './TargetPrice';
 import styles from './Follow.module.css';
 
-/** Product page: follow the bottle (signed in) or sign in to follow it. */
-export function Follow({ productId }: { productId: number }) {
+/**
+ * Product page: follow the bottle (signed in) or sign in to follow it. A bottle already followed
+ * through one store's listing shows that follow, not "Follow": a product follow on top would
+ * alert twice.
+ */
+export function Follow({ productId, listingIds }: { productId: number; listingIds: number[] }) {
   const me = useMe();
   const watchlist = useWatchlist();
   const follow = useFollow();
@@ -40,30 +44,55 @@ export function Follow({ productId }: { productId: number }) {
     );
   }
 
-  const item = productItem(watchlist.data, productId);
+  const items = itemsFor(watchlist.data, productId, listingIds);
   const busy = follow.isPending || unfollow.isPending;
-  const failed = follow.isError ? follow.error : unfollow.isError ? unfollow.error : null;
+  const reset = () => {
+    follow.reset();
+    unfollow.reset();
+  };
 
   return (
     <div className={styles.follow}>
-      <button
-        type="button"
-        className={`button ${item ? styles.following : ''}`}
-        aria-pressed={!!item}
-        disabled={busy}
-        onClick={() => {
-          follow.reset();
-          unfollow.reset();
-          if (item) unfollow.mutate(item.id);
-          else follow.mutate({ productId });
-        }}
-      >
-        {item ? '✓ Following' : 'Follow'}
-      </button>
-      {item && <TargetPrice item={item} />}
-      {failed != null && (
+      {items.length === 0 ? (
+        <button
+          type="button"
+          className="button"
+          aria-pressed={false}
+          disabled={busy}
+          onClick={() => {
+            reset();
+            follow.mutate({ productId });
+          }}
+        >
+          Follow
+        </button>
+      ) : (
+        items.map((item) => (
+          <div key={item.id} className={styles.item}>
+            <button
+              type="button"
+              className={`button ${styles.following}`}
+              aria-pressed={true}
+              disabled={busy}
+              onClick={() => {
+                reset();
+                unfollow.mutate(item.id);
+              }}
+            >
+              {item.listing ? `✓ Following at ${item.listing.store.name}` : '✓ Following'}
+            </button>
+            <TargetPrice item={item} />
+          </div>
+        ))
+      )}
+      {follow.isError && (
         <p className={styles.error} role="alert">
-          {item ? 'Couldn’t unfollow' : 'Couldn’t follow'}: {errorMessage(failed)}
+          Couldn’t follow: {errorMessage(follow.error)}
+        </p>
+      )}
+      {unfollow.isError && (
+        <p className={styles.error} role="alert">
+          Couldn’t unfollow: {errorMessage(unfollow.error)}
         </p>
       )}
     </div>

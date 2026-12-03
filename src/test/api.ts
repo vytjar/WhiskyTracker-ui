@@ -25,6 +25,8 @@ export function mockApi(path: string, handlerOrBody: unknown) {
 export function resetApiMocks() {
   handlers.clear();
   requests.length = 0;
+  // So a test that reads fetch's calls sees only its own requests.
+  vi.mocked(fetch).mockClear();
 }
 
 // Installed before any module creates the API client (setup files run first).

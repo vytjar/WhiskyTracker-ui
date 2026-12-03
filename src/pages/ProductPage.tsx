@@ -66,7 +66,7 @@ export function ProductPage() {
               {!p.inStock && <span className={styles.out}> · out of stock everywhere</span>}
             </p>
           )}
-          <Follow productId={p.id} />
+          <Follow productId={p.id} listingIds={p.listings.map((l) => l.id)} />
         </div>
       </header>
 

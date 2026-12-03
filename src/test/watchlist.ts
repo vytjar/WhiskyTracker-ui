@@ -42,10 +42,19 @@ export const watchItem = (over: Partial<Item> = {}): Item => ({
  * PATCH/DELETE /api/me/watchlist/{id}, like the API: POST is idempotent per product.
  */
 export function mockWatchlist(initial: Item[] = [], products: Schemas['ProductSummary'][] = []) {
-  const state = { items: [...initial], nextId: 100 };
+  const state = {
+    items: [...initial],
+    nextId: 100,
+    /** While set, a GET answers with the list as it was when the GET arrived, once this resolves. */
+    hold: null as Promise<void> | null,
+  };
   mockApi('/api/me', me);
   mockApi('/api/me/watchlist', async (_url, request) => {
-    if (request.method === 'GET') return { body: state.items };
+    if (request.method === 'GET') {
+      const snapshot = [...state.items];
+      if (state.hold) await state.hold;
+      return { body: snapshot };
+    }
     const body = (await request.json()) as Schemas['FollowRequest'];
     const existing = state.items.find((i) => i.productId === body.productId && i.listingId == null);
     if (existing) return { body: existing };

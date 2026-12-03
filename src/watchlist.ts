@@ -10,16 +10,36 @@ export const watchlistQueryKey = ['get', '/api/me/watchlist'] as const;
 /** The signed-in user's watchlist; disabled (no data) while signed out. */
 export function useWatchlist() {
   const me = useMe();
+  const client = useQueryClient();
   return useQuery({
     queryKey: watchlistQueryKey,
-    queryFn: async () => (await fetchClient.GET('/api/me/watchlist')).data!,
+    queryFn: async () => {
+      try {
+        return (await fetchClient.GET('/api/me/watchlist')).data!;
+      } catch (error) {
+        // The session ended while /api/me was still cached: re-check it, so the page offers
+        // "Sign in" instead of a load error that retrying can't fix.
+        if (errorStatus(error) === 401) void client.invalidateQueries({ queryKey: meQueryKey });
+        throw error;
+      }
+    },
     enabled: !!me.data,
   });
 }
 
-/** The watchlist item that follows this whole product, if any. */
-export function productItem(items: WatchlistItem[] | undefined, productId: number) {
-  return items?.find((i) => i.productId === productId && i.listingId == null);
+/**
+ * The items that follow this product: the whole product, or one of its listings (as the contract
+ * says to check). Product follows first.
+ */
+export function itemsFor(
+  items: WatchlistItem[] | undefined,
+  productId: number,
+  listingIds: number[],
+): WatchlistItem[] {
+  if (!items) return [];
+  const whole = items.filter((i) => i.productId === productId && i.listingId == null);
+  const listings = items.filter((i) => i.listingId != null && listingIds.includes(i.listingId));
+  return [...whole, ...listings];
 }
 
 /**
@@ -30,18 +50,40 @@ export function currentPrice(item: WatchlistItem): number | null {
   return item.listing ? item.listing.price : (item.product?.lowestPrice ?? null);
 }
 
+/**
+ * Buyable at or below the target, as the API's targetReached alert means it: in stock (and for a
+ * listing, still listed). `lowestPrice` falls back to out-of-stock listings, so the price alone
+ * isn't enough.
+ */
 export function atOrBelowTarget(item: WatchlistItem): boolean {
   const price = currentPrice(item);
-  return price != null && item.targetPrice != null && price <= item.targetPrice;
+  const buyable = item.listing
+    ? item.listing.inStock && item.listing.isActive
+    : (item.product?.inStock ?? false);
+  return buyable && price != null && item.targetPrice != null && price <= item.targetPrice;
 }
 
-function upsert(client: QueryClient, item: WatchlistItem) {
+/*
+ * Each write cancels an in-flight watchlist GET before touching the cache: that GET started before
+ * the write, so its answer would put the old list back.
+ */
+
+async function upsert(client: QueryClient, item: WatchlistItem) {
+  await client.cancelQueries({ queryKey: watchlistQueryKey });
   client.setQueryData<WatchlistItem[]>(watchlistQueryKey, (items) =>
     items ? [item, ...items.filter((i) => i.id !== item.id)] : [item],
   );
 }
 
-function remove(client: QueryClient, id: number) {
+async function replace(client: QueryClient, item: WatchlistItem) {
+  await client.cancelQueries({ queryKey: watchlistQueryKey });
+  client.setQueryData<WatchlistItem[]>(watchlistQueryKey, (items) =>
+    items?.map((i) => (i.id === item.id ? item : i)),
+  );
+}
+
+async function remove(client: QueryClient, id: number) {
+  await client.cancelQueries({ queryKey: watchlistQueryKey });
   client.setQueryData<WatchlistItem[]>(watchlistQueryKey, (items) =>
     items?.filter((i) => i.id !== id),
   );
@@ -58,7 +100,7 @@ function onWriteError(client: QueryClient) {
 export function useFollow() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { productId: number; targetPrice?: number | null }) =>
+    mutationFn: async (body: Schemas['FollowRequest'] & { productId: number }) =>
       (await fetchClient.POST('/api/me/watchlist', { body })).data!,
     onSuccess: (item) => upsert(client, item),
     onError: onWriteError(client),
@@ -69,20 +111,20 @@ export function useFollow() {
 export function useSetTarget() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, targetPrice }: { id: number; targetPrice: number | null }) =>
+    mutationFn: async ({
+      id,
+      targetPrice,
+    }: Schemas['UpdateWatchlistItemRequest'] & { id: number }) =>
       (
         await fetchClient.PATCH('/api/me/watchlist/{id}', {
           params: { path: { id } },
           body: { targetPrice },
         })
       ).data!,
-    onSuccess: (item) =>
-      client.setQueryData<WatchlistItem[]>(watchlistQueryKey, (items) =>
-        items?.map((i) => (i.id === item.id ? item : i)),
-      ),
+    onSuccess: (item) => replace(client, item),
     onError: (error, { id }) => {
       // Gone already (unfollowed on another device): drop it here too.
-      if (errorStatus(error) === 404) remove(client, id);
+      if (errorStatus(error) === 404) void remove(client, id);
       onWriteError(client)(error);
     },
   });

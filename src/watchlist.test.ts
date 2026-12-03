@@ -82,6 +82,30 @@ describe('target comparison', () => {
     expect(atOrBelowTarget(followed)).toBe(false);
   });
 
+  it('needs the bottle in stock, like the targetReached alert', () => {
+    const product = item({ targetPrice: 90 }).product!;
+    expect(
+      atOrBelowTarget(item({ targetPrice: 90, product: { ...product, inStock: false } })),
+    ).toBe(false);
+  });
+
+  it('needs a followed listing in stock and still listed', () => {
+    const listing = {
+      id: 3,
+      store: { code: 'rimi', name: 'Rimi' },
+      url: 'https://rimi.lt/p/3',
+      rawName: 'Lagavulin 16',
+      price: 80,
+      inStock: true,
+      isActive: true,
+    };
+    const followed = (over: Partial<typeof listing>) =>
+      item({ productId: null, listingId: 3, targetPrice: 85, listing: { ...listing, ...over } });
+    expect(atOrBelowTarget(followed({}))).toBe(true);
+    expect(atOrBelowTarget(followed({ inStock: false }))).toBe(false);
+    expect(atOrBelowTarget(followed({ isActive: false }))).toBe(false);
+  });
+
   it('never matches without a price', () => {
     const noPrice = item({ targetPrice: 50 });
     noPrice.product!.lowestPrice = null;

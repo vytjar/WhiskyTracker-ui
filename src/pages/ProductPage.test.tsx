@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client';
@@ -183,6 +183,50 @@ describe('ProductPage: follow', () => {
     await userEvent.click(following);
     expect(await screen.findByRole('button', { name: 'Follow' })).toBeInTheDocument();
     expect(state.items).toEqual([]);
+  });
+
+  it('shows a follow of one store’s listing instead of offering a second follow', async () => {
+    mockProduct();
+    mockWatchlist([
+      watchItem({
+        id: 1,
+        productId: null,
+        listingId: 2,
+        listing: {
+          id: 2,
+          store: store('rimi', 'Rimi'),
+          url: 'https://rimi.lt/p/1',
+          rawName: 'Viskis Lagavulin 16 YO 0,7 l',
+          price: 89.99,
+          inStock: true,
+          isActive: true,
+        },
+      }),
+    ]);
+    renderAt('/product/680');
+    expect(
+      await screen.findByRole('button', { name: '✓ Following at Rimi', pressed: true }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+  });
+
+  it('keeps a new follow when an older watchlist request finishes after it', async () => {
+    mockProduct();
+    const state = mockWatchlist();
+    const { client } = renderAt('/product/680');
+    const follow = await screen.findByRole('button', { name: 'Follow' });
+
+    let release!: () => void;
+    state.hold = new Promise((resolve) => (release = resolve));
+    // A refetch (e.g. on window focus) starts before the follow, with the empty list.
+    void client.refetchQueries({ queryKey: ['get', '/api/me/watchlist'] });
+    await userEvent.click(follow);
+    expect(await screen.findByRole('button', { name: '✓ Following' })).toBeInTheDocument();
+
+    release();
+    // Let the older GET land before checking it didn't put the empty list back.
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByRole('button', { name: '✓ Following' })).toBeInTheDocument();
   });
 
   it('shows a product already on the watchlist as followed', async () => {
