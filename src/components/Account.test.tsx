@@ -96,6 +96,30 @@ describe('sign-in', () => {
   });
 });
 
+describe('sign-in unavailable', () => {
+  it('says so on the page it came back to, without a retry', async () => {
+    mockApi('/api/stores', []);
+    mockApi('/api/me', signedOut);
+    mockApi('/api/me/watchlist', signedOut);
+    const { router } = renderAt('/watchlist?signInError=unavailable');
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent('Sign-in isn’t available right now.');
+    // Another try would end the same way.
+    expect(within(banner).queryByRole('link')).toBeNull();
+    await userEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(router.state.location.pathname).toBe('/watchlist');
+  });
+
+  it('ignores signInError values it doesn’t know', async () => {
+    mockPages();
+    mockApi('/api/me', signedOut);
+    renderAt('/?signInError=other');
+    await screen.findByRole('link', { name: 'Sign in' });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 /** The Request objects the client sent (requests in ../test/api only keeps URLs). */
 function fetchCalls(): Request[] {
   return (globalThis.fetch as unknown as { mock: { calls: [Request][] } }).mock.calls

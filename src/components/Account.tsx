@@ -120,10 +120,15 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
   );
 }
 
-/** Shown after a failed or cancelled Google sign-in (the API redirects to /?signInError=1). */
+/**
+ * Shown after sign-in didn't work. The API adds `signInError` to the page it sends the browser
+ * back to: `1` when Google sign-in failed or was cancelled (worth another try), `unavailable` when
+ * the server has no Google sign-in set up (another try ends the same way, so no button for it).
+ */
 export function SignInError() {
   const [params, setParams] = useSearchParams();
-  if (params.get('signInError') !== '1') return null;
+  const error = params.get('signInError');
+  if (error !== '1' && error !== 'unavailable') return null;
   const dismiss = () =>
     setParams(
       (prev) => {
@@ -135,9 +140,13 @@ export function SignInError() {
     );
   return (
     <div className={styles.banner} role="alert">
-      <p>Sign-in didn’t complete, so you’re still signed out.</p>
+      {error === 'unavailable' ? (
+        <p>Sign-in isn’t available right now. Search, prices and recent changes work without it.</p>
+      ) : (
+        <p>Sign-in didn’t complete, so you’re still signed out.</p>
+      )}
       <div className={styles.bannerActions}>
-        <SignInLink className="button" />
+        {error === '1' && <SignInLink className="button" />}
         <button type="button" className="link-button" onClick={dismiss}>
           Dismiss
         </button>
