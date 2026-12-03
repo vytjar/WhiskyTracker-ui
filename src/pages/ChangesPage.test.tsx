@@ -23,6 +23,7 @@ const change = (over: Partial<Schemas['ChangeDto']>): Schemas['ChangeDto'] => ({
   price: 29.95,
   previousInStock: true,
   inStock: true,
+  volumeMl: 700,
   ...over,
 });
 

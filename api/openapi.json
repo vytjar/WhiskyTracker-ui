@@ -308,7 +308,7 @@
           "Auth"
         ],
         "summary": "Start Google sign-in",
-        "description": "Navigate the browser here (it is not a fetch call). It redirects to Google and, after sign-in, back to returnUrl with the session cookie set. If sign-in fails or is cancelled, it redirects to /?signInError=1.",
+        "description": "Navigate the browser here (it is not a fetch call). It redirects to Google and, after sign-in, back to returnUrl with the session cookie set. If sign-in fails or is cancelled, it redirects to /?signInError=1; if the server has no Google sign-in configured, back to returnUrl with signInError=unavailable added. Only a returnUrl that isn't a path on this site gets a 400 problem.",
         "operationId": "Login",
         "parameters": [
           {
@@ -333,16 +333,6 @@
           },
           "302": {
             "description": "Found"
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         }
       }
@@ -856,7 +846,8 @@
           "previousPrice",
           "price",
           "previousInStock",
-          "inStock"
+          "inStock",
+          "volumeMl"
         ],
         "type": "object",
         "properties": {
@@ -917,6 +908,14 @@
               "null",
               "boolean"
             ]
+          },
+          "volumeMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Size in ml of this store listing (else of its product), if known. Product names don't include it, and one name can come in several sizes.",
+            "format": "int32"
           }
         }
       },
@@ -1134,7 +1133,8 @@
           "price",
           "previousInStock",
           "inStock",
-          "targetPrice"
+          "targetPrice",
+          "volumeMl"
         ],
         "type": "object",
         "properties": {
@@ -1208,6 +1208,14 @@
             ],
             "description": "The follower's target price when the notification was made (not when the price changed), if any.",
             "format": "double"
+          },
+          "volumeMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Size in ml of this store listing (else of its product), if known. Product names don't include it, and one name can come in several sizes.",
+            "format": "int32"
           }
         }
       },
