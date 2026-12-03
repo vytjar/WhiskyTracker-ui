@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Schemas } from '../api/client';
 import { mockApi, requests } from '../test/api';
 import { renderAt } from '../test/render';
 import { me } from '../test/watchlist';
+import { unreadCountKey } from '../notifications';
 
 type Alert = Schemas['NotificationDto'];
 
@@ -30,16 +31,34 @@ const alert = (over: Partial<Alert>): Alert => ({
   ...over,
 });
 
+const many = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    alert({
+      id: i + 1,
+      productName: `Bottle ${i + 1}`,
+      at: new Date(Date.now() - i * 60_000).toISOString(),
+    }),
+  );
+
 const signedOut = () => ({ status: 401, body: { status: 401, title: 'Unauthorized' } });
 
 /** A signed-in user's alerts behind the four notification endpoints, like the API. */
 function mockAlerts(initial: Alert[]) {
-  const state = { items: [...initial] };
+  const state = {
+    items: [...initial],
+    /** A page whose response waits for this promise (answering with the list as it was). */
+    holds: new Map<number, Promise<void>>(),
+  };
   mockApi('/api/me', me);
-  mockApi('/api/me/notifications', (url) => {
+  mockApi('/api/me/notifications', async (url) => {
     const unreadOnly = url.searchParams.get('unreadOnly') === 'true';
-    const items = state.items.filter((n) => !unreadOnly || n.readAt == null);
-    return { body: { items, page: 1, pageSize: 20, total: items.length } };
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const pageSize = Number(url.searchParams.get('pageSize') ?? 20);
+    const all = state.items.filter((n) => !unreadOnly || n.readAt == null);
+    const items = all.slice((page - 1) * pageSize, page * pageSize);
+    const hold = state.holds.get(page);
+    if (hold) await hold;
+    return { body: { items, page, pageSize, total: all.length } };
   });
   mockApi('/api/me/notifications/unread-count', () => ({
     body: { count: state.items.filter((n) => n.readAt == null).length },
@@ -168,6 +187,86 @@ describe('NotificationsPage', () => {
     ).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(await screen.findByRole('listitem')).toBeInTheDocument();
+  });
+
+  it('keeps loading the next page when an alert is marked read meanwhile', async () => {
+    const state = mockAlerts(many(25));
+    const { router } = renderAt('/notifications');
+    await screen.findByText('Bottle 1');
+
+    let release!: () => void;
+    state.holds.set(2, new Promise((resolve) => (release = resolve)));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    // Page 1's rows stay on screen while page 2 loads; read one of them.
+    await userEvent.click(screen.getByRole('button', { name: 'Mark read: Bottle 1' }));
+    await waitFor(() => expect(state.items[0]!.readAt).not.toBeNull());
+    release();
+
+    expect(await screen.findByText('Bottle 21')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?page=2');
+    expect(screen.queryByText('Bottle 1')).toBeNull();
+  });
+
+  it('under Unread, starts again from page 1 after alerts were read, so none are skipped', async () => {
+    mockAlerts(many(25));
+    const { router } = renderAt('/notifications?unread=1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark read: Bottle 1' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Mark read: Bottle 1' })).toBeNull(),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    // Page 1 again, now Bottle 2 to 21: Bottle 21 would have been skipped on page 2.
+    expect(await screen.findByText('Bottle 21')).toBeInTheDocument();
+    expect(screen.queryByText('Bottle 1')).toBeNull();
+    expect(router.state.location.search).toBe('?unread=1');
+  });
+
+  it('hides the unread count once the session has ended', async () => {
+    mockAlerts([alert({ id: 1 }), alert({ id: 2 })]);
+    mockApi('/api/stores', []);
+    mockApi('/api/products', { items: [], page: 1, pageSize: 20, total: 0 });
+    const { client } = renderAt('/');
+    await screen.findByRole('link', { name: 'Alerts, 2 unread' });
+    // What a 401 re-check of /api/me leaves behind.
+    act(() => client.setQueryData(['get', '/api/me'], null));
+    expect(await screen.findByRole('link', { name: 'Alerts' })).toBeInTheDocument();
+    expect(screen.queryByText('2')).toBeNull();
+  });
+
+  it('offers Mark all read from the list when the count is unavailable', async () => {
+    mockAlerts([alert({ id: 1 })]);
+    mockApi('/api/me/notifications/unread-count', () => ({ status: 502 }));
+    renderAt('/notifications');
+    expect(await screen.findByRole('button', { name: 'Mark all read' })).toBeInTheDocument();
+  });
+
+  it('keeps focus on the Unread chip when the count changes', async () => {
+    const state = mockAlerts([alert({ id: 1 }), alert({ id: 2 })]);
+    const { client } = renderAt('/notifications');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Unread (2)' }));
+    state.items[0] = { ...state.items[0]!, readAt: now };
+    await act(() => client.refetchQueries({ queryKey: unreadCountKey }));
+    expect(await screen.findByRole('radio', { name: 'Unread (1)' })).toHaveFocus();
+  });
+
+  it('sends one mark-read for an alert, however often it is opened', async () => {
+    mockAlerts([alert({ id: 1 })]);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let posts = 0;
+    mockApi('/api/me/notifications/1/read', async () => {
+      posts++;
+      await held;
+      return { status: 204 };
+    });
+    renderAt('/notifications');
+    const store = await screen.findByRole('link', { name: 'Open at Rimi ↗' });
+    await userEvent.click(store);
+    await userEvent.click(store);
+    release();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Mark read/ })).toBeNull());
+    expect(posts).toBe(1);
   });
 
   it('offers sign-in again when the session has expired', async () => {

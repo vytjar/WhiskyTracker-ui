@@ -62,7 +62,9 @@ export function useNotifications({ unreadOnly, page }: { unreadOnly: boolean; pa
  * (even under "Unread") until the list is next loaded, instead of jumping away under their finger.
  */
 async function markReadInCache(client: QueryClient, read: (n: Notification) => boolean) {
-  await client.cancelQueries({ queryKey: listKey });
+  // Only lists that have data: a page still on its first load must keep loading, since nothing
+  // below starts it again.
+  await client.cancelQueries({ queryKey: listKey, predicate: (q) => q.state.data !== undefined });
   const now = new Date().toISOString();
   client.setQueriesData<Page>(
     { queryKey: listKey },

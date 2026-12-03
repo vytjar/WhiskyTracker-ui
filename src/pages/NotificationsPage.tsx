@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { errorMessage } from '../api/errors';
 import { RequireSignIn } from '../components/Account';
@@ -34,6 +35,12 @@ function Alerts() {
   const list = useNotifications({ unreadOnly, page });
   const unread = useUnreadCount().data ?? 0;
   const markAll = useMarkAllRead();
+  // Under Unread, read alerts leave the server's list, so later page offsets move up: after
+  // marking any read here, "Next" starts again from page 1 rather than skip alerts.
+  const [readHere, setReadHere] = useState<string | null>(null);
+  const view = `${unreadOnly}:${page}`;
+  const onRead = () => setReadHere(view);
+  const anyUnread = unread > 0 || !!list.data?.items.some((n) => n.readAt == null);
 
   function update(changes: Record<string, string | null>) {
     setParams((prev) => {
@@ -50,12 +57,12 @@ function Alerts() {
     <section>
       <div className={styles.top}>
         <h1>Alerts</h1>
-        {unread > 0 && (
+        {anyUnread && (
           <button
             type="button"
             className="button"
             disabled={markAll.isPending}
-            onClick={() => markAll.mutate()}
+            onClick={() => markAll.mutate(undefined, { onSuccess: onRead })}
           >
             {markAll.isPending ? 'Marking…' : 'Mark all read'}
           </button>
@@ -73,7 +80,7 @@ function Alerts() {
           { value: false, label: 'All' },
           { value: true, label: unread > 0 ? `Unread (${unread})` : 'Unread' },
         ].map((v) => (
-          <label key={v.label} className={styles.view}>
+          <label key={String(v.value)} className={styles.view}>
             <input
               type="radio"
               name="view"
@@ -121,7 +128,7 @@ function Alerts() {
             aria-busy={list.isFetching}
           >
             {list.data.items.map((n) => (
-              <AlertRow key={n.id} alert={n} />
+              <AlertRow key={n.id} alert={n} onRead={onRead} />
             ))}
           </ul>
           <Pager
@@ -129,7 +136,15 @@ function Alerts() {
             pageSize={list.data.pageSize}
             total={list.data.total}
             onPage={(p) => {
-              update({ page: p > 1 ? String(p) : null });
+              const restart = unreadOnly && readHere === view && p > page;
+              if (restart) {
+                setReadHere(null);
+                // Already on page 1, the URL doesn't change: reload it here.
+                if (page === 1) void list.refetch();
+                else update({ page: null });
+              } else {
+                update({ page: p > 1 ? String(p) : null });
+              }
               window.scrollTo({ top: 0 });
             }}
           />
@@ -139,12 +154,12 @@ function Alerts() {
   );
 }
 
-function AlertRow({ alert: n }: { alert: Notification }) {
+function AlertRow({ alert: n, onRead }: { alert: Notification; onRead: () => void }) {
   const markRead = useMarkRead();
   const unread = n.readAt == null;
   const name = n.productName ?? n.listingName;
   const read = () => {
-    if (unread) markRead.mutate(n.id);
+    if (unread && !markRead.isPending) markRead.mutate(n.id, { onSuccess: onRead });
   };
   const when = `${dayLabel(localDay(new Date(n.at)))} ${formatTime(Date.parse(n.at))}`;
 

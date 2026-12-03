@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
+import { useMe } from '../auth';
 import { useUnreadCount } from '../notifications';
 import { AccountMenu, SignInError } from './Account';
 import { Icon, type IconName } from './Icon';
@@ -12,7 +13,10 @@ const tabs: { to: string; label: string; icon: IconName; end?: boolean }[] = [
 ];
 
 export function Layout() {
-  const unread = useUnreadCount().data ?? 0;
+  const me = useMe();
+  const count = useUnreadCount().data;
+  // A disabled query keeps its last data: once the session ends, the count isn't theirs to show.
+  const unread = me.data ? (count ?? 0) : 0;
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
