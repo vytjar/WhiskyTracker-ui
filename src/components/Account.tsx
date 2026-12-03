@@ -13,6 +13,12 @@ function useReturnPath(): string {
   return rest ? `${pathname}?${rest}` : pathname;
 }
 
+/** The server has no Google sign-in set up (the API said so with `signInError=unavailable`). */
+function useSignInUnavailable(): boolean {
+  const [params] = useSearchParams();
+  return params.get('signInError') === 'unavailable';
+}
+
 export function SignInLink({
   className,
   label = 'Sign in with Google',
@@ -20,9 +26,12 @@ export function SignInLink({
   className?: string;
   label?: string;
 }) {
+  const returnPath = useReturnPath();
+  // While the banner says sign-in is unavailable, don't offer a try that ends the same way.
+  if (useSignInUnavailable()) return null;
   // A plain link on purpose: sign-in leaves the app for Google and comes back.
   return (
-    <a className={className} href={signInHref(useReturnPath())}>
+    <a className={className} href={signInHref(returnPath)}>
       {label}
     </a>
   );
@@ -120,10 +129,16 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
   );
 }
 
-/** Shown after a failed or cancelled Google sign-in (the API redirects to /?signInError=1). */
+/**
+ * Shown after sign-in didn't work. Google sign-in failed or was cancelled: the API redirects to
+ * `/?signInError=1`, and another try may work. The server has no Google sign-in set up: the API
+ * goes back to the returnUrl page with `signInError=unavailable`, and another try would end the
+ * same way, so neither this banner nor any other "Sign in" link offers one.
+ */
 export function SignInError() {
   const [params, setParams] = useSearchParams();
-  if (params.get('signInError') !== '1') return null;
+  const error = params.get('signInError');
+  if (error !== '1' && error !== 'unavailable') return null;
   const dismiss = () =>
     setParams(
       (prev) => {
@@ -135,9 +150,13 @@ export function SignInError() {
     );
   return (
     <div className={styles.banner} role="alert">
-      <p>Sign-in didn’t complete, so you’re still signed out.</p>
+      {error === 'unavailable' ? (
+        <p>Sign-in isn’t available right now. Search, prices and recent changes work without it.</p>
+      ) : (
+        <p>Sign-in didn’t complete, so you’re still signed out.</p>
+      )}
       <div className={styles.bannerActions}>
-        <SignInLink className="button" />
+        {error === '1' && <SignInLink className="button" />}
         <button type="button" className="link-button" onClick={dismiss}>
           Dismiss
         </button>

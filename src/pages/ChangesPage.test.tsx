@@ -87,6 +87,23 @@ describe('ChangesPage', () => {
     expect(document.body.textContent).not.toMatch(/%|−|sale|discount/i);
   });
 
+  it('shows each listing’s size next to its price, when known', async () => {
+    mockApi('/api/stores', stores);
+    mockApi(
+      '/api/changes',
+      page([
+        change({ at: today }),
+        change({ at: today, listingId: 2, volumeMl: 1000, price: 42, previousPrice: 44 }),
+        change({ at: today, listingId: 3, volumeMl: null }),
+      ]),
+    );
+    renderAt('/changes');
+    const rows = await screen.findAllByRole('listitem');
+    expect(within(rows[0]!).getByText('700 ml')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('1 l')).toBeInTheDocument();
+    expect(within(rows[2]!).queryByText(/^[\d,]+ (ml|l)$/)).toBeNull();
+  });
+
   it('shows every kind of change under All', async () => {
     mockApi('/api/stores', stores);
     mockApi('/api/changes', (url) => ({

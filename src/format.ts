@@ -39,6 +39,11 @@ export function formatRelative(iso: string, now: number = Date.now()): string {
   return 'just now';
 }
 
+/** Bottle size: "700 ml", "1 l", "1,75 l". */
+export function formatVolume(ml: number): string {
+  return ml >= 1000 ? `${litreFormat.format(ml / 1000)} l` : `${ml} ml`;
+}
+
 /** "12 yo · 700 ml · 40%" from whatever attributes are known. */
 export function formatAttributes(p: {
   ageYears?: number | null;
@@ -47,10 +52,7 @@ export function formatAttributes(p: {
 }): string {
   const parts: string[] = [];
   if (p.ageYears != null) parts.push(`${p.ageYears} yo`);
-  if (p.volumeMl != null)
-    parts.push(
-      p.volumeMl >= 1000 ? `${litreFormat.format(p.volumeMl / 1000)} l` : `${p.volumeMl} ml`,
-    );
+  if (p.volumeMl != null) parts.push(formatVolume(p.volumeMl));
   if (p.abv != null) parts.push(`${abvFormat.format(p.abv)}%`);
   return parts.join(' · ');
 }

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { api, fetchClient, type Schemas } from '../api/client';
 import { Pager } from '../components/Pager';
 import { Empty, ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
-import { formatDate, formatPrice, formatTime } from '../format';
+import { formatDate, formatPrice, formatTime, formatVolume } from '../format';
 import { parsePage } from '../paging';
 import styles from './ChangesPage.module.css';
 
@@ -232,7 +232,11 @@ function ChangeRow({ change: c }: { change: Change }) {
           {c.store.name} · {formatTime(Date.parse(c.at))}
         </span>
       </div>
-      <ChangeValue change={c} />
+      <div className={styles.right}>
+        <ChangeValue change={c} />
+        {/* The same name can come in several sizes, and names often leave the size out. */}
+        {c.volumeMl != null && <span className={styles.size}>{formatVolume(c.volumeMl)}</span>}
+      </div>
     </li>
   );
 }

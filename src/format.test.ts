@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatAttributes, formatPrice, formatRelative } from './format';
+import { formatAttributes, formatPrice, formatRelative, formatVolume } from './format';
 
 describe('format', () => {
   it('formats shelf prices in EUR', () => {
     expect(formatPrice(45.99).replace(/\s/g, ' ')).toBe('45,99 €');
+  });
+
+  it('formats bottle sizes in ml, or litres from 1 l', () => {
+    expect(formatVolume(700)).toBe('700 ml');
+    expect(formatVolume(1000)).toBe('1 l');
+    expect(formatVolume(1750)).toBe('1,75 l');
   });
 
   it('joins known attributes', () => {
