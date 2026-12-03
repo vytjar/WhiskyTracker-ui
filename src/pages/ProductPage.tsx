@@ -4,6 +4,7 @@ import { api, type Schemas } from '../api/client';
 import { isNotFound } from '../api/errors';
 import { PriceChart } from '../components/PriceChart';
 import { ProductImage } from '../components/ProductImage';
+import { Follow } from '../components/Follow';
 import { ErrorMessage, InlineError, Loading } from '../components/QueryStatus';
 import { formatAttributes, formatDate, formatDateTime, formatPrice } from '../format';
 import { hasNoChanges, toStepData } from '../history';
@@ -65,6 +66,7 @@ export function ProductPage() {
               {!p.inStock && <span className={styles.out}> · out of stock everywhere</span>}
             </p>
           )}
+          <Follow productId={p.id} />
         </div>
       </header>
 
