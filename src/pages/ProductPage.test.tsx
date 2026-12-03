@@ -1,9 +1,10 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client';
 import { mockApi } from '../test/api';
 import { renderAt } from '../test/render';
+import { mockWatchlist, watchItem } from '../test/watchlist';
 
 // jsdom has no canvas; the chart's data shaping is covered in history.test.ts.
 vi.mock('../components/PriceChart', () => ({
@@ -151,3 +152,94 @@ describe('ProductPage', () => {
     expect(screen.getByTestId('chart')).toBeInTheDocument();
   });
 });
+
+describe('ProductPage: follow', () => {
+  it('offers sign-in to follow when signed out', async () => {
+    mockProduct();
+    mockApi('/api/me', () => ({ status: 401, body: { status: 401, title: 'Unauthorized' } }));
+    renderAt('/product/680');
+    expect(await screen.findByRole('link', { name: 'Sign in to follow' })).toHaveAttribute(
+      'href',
+      '/api/auth/login?returnUrl=%2Fproduct%2F680',
+    );
+  });
+
+  it('follows, sets an alert price and unfollows', async () => {
+    mockProduct();
+    const state = mockWatchlist();
+    renderAt('/product/680');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow', pressed: false }));
+    const following = await screen.findByRole('button', { name: '✓ Following', pressed: true });
+    expect(state.items).toMatchObject([{ productId: 680, targetPrice: null }]);
+    const post = fetchCalls().find((r) => r.method === 'POST')!;
+    expect(post.headers.get('Content-Type')).toBe('application/json');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Set an alert price' }));
+    await userEvent.type(screen.getByLabelText(/at or below/), '80{Enter}');
+    expect(await screen.findByText('80,00 €')).toBeInTheDocument();
+    expect(state.items[0]!.targetPrice).toBe(80);
+
+    await userEvent.click(following);
+    expect(await screen.findByRole('button', { name: 'Follow' })).toBeInTheDocument();
+    expect(state.items).toEqual([]);
+  });
+
+  it('shows a follow of one store’s listing instead of offering a second follow', async () => {
+    mockProduct();
+    mockWatchlist([
+      watchItem({
+        id: 1,
+        productId: null,
+        listingId: 2,
+        listing: {
+          id: 2,
+          store: store('rimi', 'Rimi'),
+          url: 'https://rimi.lt/p/1',
+          rawName: 'Viskis Lagavulin 16 YO 0,7 l',
+          price: 89.99,
+          inStock: true,
+          isActive: true,
+        },
+      }),
+    ]);
+    renderAt('/product/680');
+    expect(
+      await screen.findByRole('button', { name: '✓ Following at Rimi', pressed: true }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+  });
+
+  it('keeps a new follow when an older watchlist request finishes after it', async () => {
+    mockProduct();
+    const state = mockWatchlist();
+    const { client } = renderAt('/product/680');
+    const follow = await screen.findByRole('button', { name: 'Follow' });
+
+    let release!: () => void;
+    state.hold = new Promise((resolve) => (release = resolve));
+    // A refetch (e.g. on window focus) starts before the follow, with the empty list.
+    void client.refetchQueries({ queryKey: ['get', '/api/me/watchlist'] });
+    await userEvent.click(follow);
+    expect(await screen.findByRole('button', { name: '✓ Following' })).toBeInTheDocument();
+
+    release();
+    // Let the older GET land before checking it didn't put the empty list back.
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByRole('button', { name: '✓ Following' })).toBeInTheDocument();
+  });
+
+  it('shows a product already on the watchlist as followed', async () => {
+    mockProduct();
+    mockWatchlist([watchItem({ id: 1, targetPrice: 75 })]);
+    renderAt('/product/680');
+    expect(await screen.findByRole('button', { name: '✓ Following' })).toBeInTheDocument();
+    expect(screen.getByText('75,00 €')).toBeInTheDocument();
+  });
+});
+
+function fetchCalls(): Request[] {
+  return (globalThis.fetch as unknown as { mock: { calls: [Request][] } }).mock.calls
+    .map(([r]) => r)
+    .filter((r): r is Request => r instanceof Request);
+}

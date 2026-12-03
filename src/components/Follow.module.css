@@ -1,0 +1,32 @@
+.follow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
+.follow > :global(a.button) {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.following {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--warning);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}

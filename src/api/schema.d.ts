@@ -96,7 +96,7 @@ export interface paths {
         };
         /**
          * Start Google sign-in
-         * @description Navigate the browser here (it is not a fetch call). It redirects to Google and, after sign-in, back to returnUrl with the session cookie set. If sign-in fails or is cancelled, it redirects to /?signInError=1.
+         * @description Navigate the browser here (it is not a fetch call). It redirects to Google and, after sign-in, back to returnUrl with the session cookie set. If sign-in fails or is cancelled, it redirects to /?signInError=1; if the server has no Google sign-in configured, back to returnUrl with signInError=unavailable added. Only a returnUrl that isn't a path on this site gets a 400 problem.
          */
         get: operations["Login"];
         put?: never;
@@ -296,6 +296,11 @@ export interface components {
             price: null | number;
             previousInStock: null | boolean;
             inStock: null | boolean;
+            /**
+             * Format: int32
+             * @description Size in ml of this store listing (else of its product), if known. Product names don't include it, and one name can come in several sizes.
+             */
+            volumeMl: null | number;
         };
         /** @enum {unknown} */
         ChangeKind: "new" | "priceChange" | "stockChange" | "gone";
@@ -402,6 +407,11 @@ export interface components {
              * @description The follower's target price when the notification was made (not when the price changed), if any.
              */
             targetPrice: null | number;
+            /**
+             * Format: int32
+             * @description Size in ml of this store listing (else of its product), if known. Product names don't include it, and one name can come in several sizes.
+             */
+            volumeMl: null | number;
         };
         /** @enum {unknown} */
         NotificationKind: "targetReached" | "priceDrop" | "priceRise" | "backInStock" | "outOfStock";
@@ -789,15 +799,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

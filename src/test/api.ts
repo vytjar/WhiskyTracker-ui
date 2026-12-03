@@ -1,7 +1,11 @@
 import { vi } from 'vitest';
 
-/** `body: undefined` sends an empty body (e.g. a bare 502 from the reverse proxy). */
-type Handler = (url: URL) => { status?: number; body?: unknown };
+/**
+ * `body: undefined` sends an empty body (e.g. a bare 502 from the reverse proxy). The handler gets
+ * the request too, for its method and body; it may be async to read the body.
+ */
+type Result = { status?: number; body?: unknown };
+type Handler = (url: URL, request: Request) => Result | Promise<Result>;
 
 const handlers = new Map<string, Handler>();
 export const requests: URL[] = [];
@@ -21,13 +25,17 @@ export function mockApi(path: string, handlerOrBody: unknown) {
 export function resetApiMocks() {
   handlers.clear();
   requests.length = 0;
+  // So a test that reads fetch's calls sees only its own requests.
+  vi.mocked(fetch).mockClear();
 }
 
 // Installed before any module creates the API client (setup files run first).
 vi.stubGlobal(
   'fetch',
   vi.fn(async (input: Request | string) => {
-    const url = new URL(typeof input === 'string' ? input : input.url, 'http://localhost');
+    const request =
+      typeof input === 'string' ? new Request(new URL(input, 'http://localhost')) : input;
+    const url = new URL(request.url, 'http://localhost');
     requests.push(url);
     const handler = handlers.get(url.pathname);
     if (!handler) {
@@ -36,7 +44,7 @@ vi.stubGlobal(
         headers: { 'Content-Type': 'application/problem+json' },
       });
     }
-    const { status = 200, body } = handler(url);
+    const { status = 200, body } = await handler(url, request.clone());
     if (body === undefined) return new Response(null, { status });
     return new Response(JSON.stringify(body), {
       status,
