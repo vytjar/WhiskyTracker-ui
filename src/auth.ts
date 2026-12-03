@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { fetchClient, type Schemas } from './api/client';
 import { errorStatus } from './api/errors';
 
@@ -19,6 +19,14 @@ export function useMe() {
     },
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * A 401 from an /api/me/* call means the session ended while /api/me was still cached: re-check
+ * it, so pages offer "Sign in" instead of an error that retrying can't fix.
+ */
+export function recheckSessionOn401(client: QueryClient, error: unknown) {
+  if (errorStatus(error) === 401) void client.invalidateQueries({ queryKey: meQueryKey });
 }
 
 /**
